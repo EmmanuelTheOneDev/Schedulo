@@ -4,4 +4,6 @@ import lombok.Data;
 
 @Data
 public class LoginResponse {
+    private String fullName;
+    private boolean status;
 }
