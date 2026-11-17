@@ -11,6 +11,7 @@ import java.util.List;
 public class RegisterServiceRequest {
     @NotBlank(message = "UserId is required")
     private String userId;
+    @NotBlank(message = "BusinessId is required")
     private String businessName;
     private String timeZone;
     private List<WorkingHour> workingHours;
