@@ -10,8 +10,10 @@ import com.schedulo.modules.auth.dtos.requests.RegisterUserRequest;
 import com.schedulo.modules.auth.dtos.responses.LoginResponse;
 import com.schedulo.modules.auth.dtos.responses.RegisterUserResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static com.schedulo.common.utils.AuthenticationMappers.mapNew;
@@ -22,14 +24,20 @@ public class AuthenticationServiceImpl implements AuthenticationService{
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
 
     @Override
     public RegisterUserResponse register(RegisterUserRequest userRequest) {
         Optional<User> userOptional = userRepository.findByEmail(userRequest.getEmail());
         if(userOptional.isPresent()) throw new ExistingUserException("Email already exist");
 
-        User newUser = mapRegister(userRequest);
-
+        User newUser = new User();
+        newUser.setFullName(userRequest.getFullName());
+        newUser.setEmail(userRequest.getEmail());
+        newUser.setPassword(passwordEncoder.encode(userRequest.getPassword()));
+        newUser.setCreatedAt(LocalDateTime.now());
         User savedUser = userRepository.save(newUser);
 
         return mapNew(savedUser);
@@ -44,7 +52,7 @@ public class AuthenticationServiceImpl implements AuthenticationService{
 
         User foundUser = userOptional.get();
 
-        if(!foundUser.getPassword().equals(request.getPassword())) throw new IncorrectPasswordException("Password Is Incorrect");
+        if(!passwordEncoder.matches(request.getPassword(), foundUser.getPassword())) throw new IncorrectPasswordException("Password Is Incorrect");
 
         loginResponse.setFullName(foundUser.getFullName());
         loginResponse.setStatus(true);
