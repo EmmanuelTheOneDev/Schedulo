@@ -2,14 +2,16 @@ package com.schedulo.modules.provider.services;
 
 import com.schedulo.common.exceptions.InvalidUserException;
 import com.schedulo.common.exceptions.ProviderAlreadyExistsException;
+import com.schedulo.common.exceptions.ProviderDoesNotExistException;
 import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
-import com.schedulo.modules.provider.data.models.TimeChunk;
 import com.schedulo.modules.provider.data.repository.ProviderRepository;
 import com.schedulo.modules.provider.dtos.requests.RegisterServiceRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateBusinessNameRequest;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
+import com.schedulo.modules.provider.dtos.responses.UpdateBusinessNameResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -48,6 +50,28 @@ public class ProviderServiceImpl implements ProviderService {
         return mapProvider(saved);
     }
 
+    @Override
+    public UpdateBusinessNameResponse updateBusinessName(UpdateBusinessNameRequest request) {
+        validateId(request.getUserId());
+        validateProvider(request.getUserId());
+
+        Provider foundProvider = providerRepository.findByUserId(request.getUserId()).get();
+
+        foundProvider.setBusinessName(request.getBusinessName());
+        foundProvider.setSlug(generateUniqueSlug(request.getBusinessName()));
+
+        Provider updateProvider = providerRepository.save(foundProvider);
+
+        UpdateBusinessNameResponse response = new UpdateBusinessNameResponse();
+        response.setUpdatedSlug(updateProvider.getSlug());
+
+        return response;
+    }
+
+    private void validateProvider(String userId) {
+        if(providerRepository.findByUserId(userId).isEmpty()) throw new ProviderDoesNotExistException("Provider with userId " + userId + " does not exist");
+    }
+
     private String generateUniqueSlug(String businessName) {
         String base = businessName.toLowerCase().replaceAll("[^a-z0-9]+", "-");
 
@@ -68,6 +92,8 @@ public class ProviderServiceImpl implements ProviderService {
         if (providerRepository.existsByUserId(userId))
             throw new ProviderAlreadyExistsException("User already has a provider profile");
     }
+
+
 
     private String setSystemTimeZone(){
         return ZonedDateTime.now()

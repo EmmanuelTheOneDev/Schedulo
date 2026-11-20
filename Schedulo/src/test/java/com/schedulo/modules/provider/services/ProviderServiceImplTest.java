@@ -1,6 +1,7 @@
 package com.schedulo.modules.provider.services;
 
 import com.schedulo.common.exceptions.InvalidUserException;
+import com.schedulo.common.exceptions.ProviderDoesNotExistException;
 import com.schedulo.common.exceptions.ProviderAlreadyExistsException;
 import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.auth.dtos.requests.RegisterUserRequest;
@@ -11,8 +12,12 @@ import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
 import com.schedulo.modules.provider.data.models.TimeChunk;
 import com.schedulo.modules.provider.data.repository.ProviderRepository;
+import com.schedulo.modules.provider.dtos.requests.UpdateBusinessNameRequest;
 import com.schedulo.modules.provider.dtos.requests.RegisterServiceRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateServiceNameRequest;
+import com.schedulo.modules.provider.dtos.responses.UpdateBusinessNameResponse;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
+import com.schedulo.modules.provider.dtos.responses.UpdateServiceNameResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -147,5 +152,71 @@ class ProviderServiceImplTest {
                 .orElseThrow().getSlug());
     }
 
+    @Test
+    void registerService_populatesDayRulesWithRequestedRange() {
+        int expectedStartMinute = 615;
+        int expectedEndMinute = 1095;
+        RegisterServiceRequest request = validRequest(userId);
+        request.setRangeStartMinute(expectedStartMinute);
+        request.setRangeEndMinute(expectedEndMinute);
 
+        providerService.registerService(request);
+
+        Provider saved = providerRepository.findByUserId(userId).orElseThrow();
+        assertEquals(7, saved.getWeekRules().size());
+        assertFalse(saved.getWeekRules().isEmpty());
+        assertTrue(saved.getWeekRules().stream().allMatch(rule ->
+                rule.getRangeStartMinute() == expectedStartMinute
+                        && rule.getRangeEndMinute() == expectedEndMinute));
+    }
+
+    @Test
+    void registerService_canChangeBusinessNameAndSlug(){
+        RegisterServiceRequest registerRequest = validRequest(userId);
+        providerService.registerService(registerRequest);
+
+        UpdateBusinessNameRequest updatedRequest = new UpdateBusinessNameRequest();
+        updatedRequest.setBusinessName("Bolatito Skincare");
+        updatedRequest.setUserId(userId);
+
+        UpdateBusinessNameResponse response = providerService.updateBusinessName(updatedRequest);
+        Provider provider = providerRepository.findByUserId(userId).orElseThrow();
+
+        assertEquals("Bolatito Skincare", provider.getBusinessName());
+        assertEquals("bolatito-skincare", response.getUpdatedSlug());
+    }
+
+    @Test
+    void registerService_withoutRegisteredProviderThrowsException(){
+        UpdateBusinessNameRequest request = new UpdateBusinessNameRequest();
+        request.setUserId(userId);
+        request.setBusinessName("Updated Business");
+
+        assertThrows(ProviderDoesNotExistException.class, () -> providerService.updateBusinessName(request));
+        assertEquals(0, providerRepository.count());
+    }
+
+    @Test
+    void registerService_canChangeServiceName(){
+        RegisterServiceRequest registerRequest = validRequest(userId);
+        providerService.registerService(registerRequest);
+
+        UpdateServiceNameRequest request = new UpdateServiceNameRequest();
+        request.setUserId(userId);
+        request.setServiceName("Updated Service");
+
+        UpdateServiceNameResponse response = new UpdateServiceNameResponse();
+
+
+
+    }
+
+    @Test
+    void registerService_canChangePricePerChunk(){}
+
+    @Test
+    void registerService_canChangeTimeChunk(){}
+
+    @Test
+    void registerService_canChangeWorkingTime(){}
 }
