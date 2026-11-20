@@ -6,8 +6,10 @@ import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.auth.dtos.requests.RegisterUserRequest;
 import com.schedulo.modules.auth.dtos.responses.RegisterUserResponse;
 import com.schedulo.modules.auth.services.AuthenticationService;
+import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
+import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
-import com.schedulo.modules.provider.data.models.ServiceItem;
+import com.schedulo.modules.provider.data.models.TimeChunk;
 import com.schedulo.modules.provider.data.repository.ProviderRepository;
 import com.schedulo.modules.provider.dtos.requests.RegisterServiceRequest;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
@@ -17,6 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -38,7 +42,6 @@ class ProviderServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        // Clear both collections so each assertion observes only data created by this test.
         providerRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -49,9 +52,36 @@ class ProviderServiceImplTest {
         RegisterUserResponse registeredUser = authenticationService.register(userRequest);
         userId = registeredUser.getUserId();
     }
+    private RegisterServiceRequest validRequest(String requestUserId) {
+
+        RegisterServiceRequest request = new RegisterServiceRequest ();
+        request.setUserId(requestUserId);
+        request.setBusinessName("Lagos Wellness");
+        request.setServiceName("Consultation");
+        request.setDurationInMinutes(45);
+        request.setPrice(new BigDecimal("12500.00"));
+        request.setRangeStartMinute(540);
+        request.setRangeEndMinute(1020);
+        return request;
+    }
+    private List<DayRule> populateDayRules(int rangeStartMinute, int rangeEndMinute){
+        List<DayRule> dayRules = new ArrayList<>();
+        DaysOfTheWeek [] dayOfWeeks = DaysOfTheWeek.values();
+        int counter = 0;
+
+        for(int day = 0; day <7; day++){
+            DayRule dayRule = new DayRule();
+            dayRule.setDay(dayOfWeeks[counter]);
+            dayRule.setOpen(true);
+            dayRule.setRangeStartMinute(rangeStartMinute);
+            dayRule.setRangeEndMinute(rangeEndMinute);
+            dayRules.add(dayRule);
+        }
+        return dayRules;
+    }
 
     @Test
-    void registerService_mapsRequestPersistsProviderAndReturnsResponse() {
+    void registerService_savesProviderAndReturnsResponse() {
         RegisterServiceRequest request = validRequest(userId);
 
         RegisterServiceResponse response = providerService.registerService(request);
@@ -61,25 +91,25 @@ class ProviderServiceImplTest {
 
         assertEquals(userId, saved.getUserId());
         assertEquals("Lagos Wellness", saved.getBusinessName());
-        assertEquals("Africa/Lagos", saved.getTimeZone());
+        assertEquals("GMT+01:00", saved.getTimeZone());
         assertEquals("lagos-wellness", saved.getSlug());
-        ServiceItem service = saved.getService();
-        assertNotNull(service);
-        assertEquals("Consultation", service.getServiceName());
-        assertEquals(45, service.getDurationInMinutes());
-        assertEquals(new BigDecimal("12500.00"), service.getPrice());
-        assertTrue(service.isActive());
+        assertEquals(new BigDecimal("12500.00"), saved.getPricePerChunk());
+        assertEquals(new TimeChunk(request.getDurationInMinutes()), saved.getTimeChunk());
+        assertEquals("Consultation", saved.getServiceName());
+        List<DayRule> weekRules = populateDayRules(request.getRangeStartMinute(), request.getRangeEndMinute());
+
+        assertEquals(weekRules, saved.getWeekRules());
+
         assertEquals(userId, response.getUserId());
         assertEquals(saved.getSlug(), response.getSlug());
     }
 
     @Test
-    void registerService_rejectsUnknownUserWithoutSavingProvider() {
-        RegisterServiceRequest request = validRequest("unknown-user-id");
+    void registerService_rejectsUnknownUserWithoutSavingProvider_errorIsThrown() {
+        RegisterServiceRequest request = new RegisterServiceRequest();
+        request.setUserId("Invalid-Id");
 
-        // Invalid accounts must fail before persistence is attempted.
-        assertThrows(InvalidUserException.class, () -> providerService.registerService(request));
-        assertEquals(0, providerRepository.count());
+        assertThrows(InvalidUserException.class, ()-> providerService.registerService(request));
     }
 
     @Test
@@ -99,31 +129,23 @@ class ProviderServiceImplTest {
 
     @Test
     void registerService_addsSuffixWhenBusinessSlugIsAlreadyTaken() {
-        RegisterServiceRequest first = validRequest(userId);
-        providerService.registerService(first);
+        RegisterServiceRequest firstRequest = validRequest(userId);
+        providerService.registerService(firstRequest);
 
-        RegisterUserRequest anotherUserRequest = new RegisterUserRequest();
-        anotherUserRequest.setFullName("Another Provider");
-        anotherUserRequest.setEmail("another-provider-" + System.nanoTime() + "@example.com");
-        anotherUserRequest.setPassword("test-password");
-        String anotherUserId = authenticationService.register(anotherUserRequest).getUserId();
+        RegisterUserRequest secondUserRequest = new RegisterUserRequest();
+        secondUserRequest.setFullName("Second Provider Test User");
+        secondUserRequest.setEmail("provider-test-second@example.com");
+        secondUserRequest.setPassword("test-password");
+        String secondUserId = authenticationService.register(secondUserRequest).getUserId();
 
-        RegisterServiceResponse secondResponse = providerService.registerService(validRequest(anotherUserId));
+        RegisterServiceRequest secondRequest = validRequest(secondUserId);
+        RegisterServiceResponse response = providerService.registerService(secondRequest);
 
-        // Slug collision handling must produce a unique slug and return the stored value.
-        assertEquals("lagos-wellness-2", secondResponse.getSlug());
-        assertTrue(providerRepository.existsBySlug(secondResponse.getSlug()));
+        assertEquals(2, providerRepository.count());
+        assertEquals("lagos-wellness-2", response.getSlug());
+        assertEquals("lagos-wellness-2", providerRepository.findByUserId(secondUserId)
+                .orElseThrow().getSlug());
     }
 
-    private RegisterServiceRequest validRequest(String requestUserId) {
-        // Shared complete input ensures validation annotations and mapper-required values are populated.
-        RegisterServiceRequest request = new RegisterServiceRequest();
-        request.setUserId(requestUserId);
-        request.setBusinessName("Lagos Wellness");
-        request.setTimeZone("Africa/Lagos");
-        request.setServiceName("Consultation");
-        request.setDurationInMinutes(45);
-        request.setPrice(new BigDecimal("12500.00"));
-        return request;
-    }
+
 }

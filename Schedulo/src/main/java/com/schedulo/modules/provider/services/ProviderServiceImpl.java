@@ -2,20 +2,25 @@ package com.schedulo.modules.provider.services;
 
 import com.schedulo.common.exceptions.InvalidUserException;
 import com.schedulo.common.exceptions.ProviderAlreadyExistsException;
-import com.schedulo.modules.auth.data.models.User;
 import com.schedulo.modules.auth.data.repositories.UserRepository;
+import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
+import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
-import com.schedulo.modules.provider.data.models.ServiceItem;
+import com.schedulo.modules.provider.data.models.TimeChunk;
 import com.schedulo.modules.provider.data.repository.ProviderRepository;
 import com.schedulo.modules.provider.dtos.requests.RegisterServiceRequest;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
+import static com.schedulo.common.utils.ProviderMappers.mapProvider;
 import static com.schedulo.common.utils.ProviderMappers.mapRegister;
-import static com.schedulo.common.utils.ProviderMappers.mapServiceItem;
 
 @Service
 public class ProviderServiceImpl implements ProviderService {
@@ -29,35 +34,59 @@ public class ProviderServiceImpl implements ProviderService {
 
     @Override
     public RegisterServiceResponse registerService(RegisterServiceRequest request) {
-        userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new InvalidUserException("Invalid User"));
+        validateId(request.getUserId());
+        validateNewProvider(request.getUserId());
 
-        if (providerRepository.existsByUserId(request.getUserId())) throw new ProviderAlreadyExistsException("User already has a provider profile");
+        Provider newProvider = mapRegister(request);
 
+        newProvider.setTimeZone(setSystemTimeZone());
+        newProvider.setSlug(generateUniqueSlug(request.getBusinessName()));
+        newProvider.setWeekRules(populateDayRules(request.getRangeStartMinute(), request.getRangeEndMinute()));
 
-        Provider provider = mapRegister(request);
+        Provider saved = providerRepository.save(newProvider);
 
-        provider.setSlug(generateUniqueSlug(request.getBusinessName()));
-        ServiceItem item = mapServiceItem(provider, request);
-
-        provider.setService(item);
-
-        Provider saved = providerRepository.save(provider);
-
-        RegisterServiceResponse response = new RegisterServiceResponse();
-        response.setUserId(saved.getUserId());
-        response.setSlug(saved.getSlug());
-        return response;
+        return mapProvider(saved);
     }
 
     private String generateUniqueSlug(String businessName) {
-        String base = businessName.toLowerCase()
-                .replaceAll("[^a-z0-9]+", "-");
+        String base = businessName.toLowerCase().replaceAll("[^a-z0-9]+", "-");
+
         String slug = base;
         int counter = 2;
         while (providerRepository.existsBySlug(slug)) {
             slug = base + "-" + counter++;
         }
         return slug;
+    }
+
+    private void validateId(String userId){
+        userRepository.findById(userId)
+                .orElseThrow(() -> new InvalidUserException("Invalid User"));
+    }
+
+    private void validateNewProvider(String userId){
+        if (providerRepository.existsByUserId(userId))
+            throw new ProviderAlreadyExistsException("User already has a provider profile");
+    }
+
+    private String setSystemTimeZone(){
+        return ZonedDateTime.now()
+                .format(DateTimeFormatter.ofPattern("OOOO", Locale.ENGLISH));
+    }
+
+    private List<DayRule> populateDayRules(int rangeStartMinute, int rangeEndMinute){
+        List<DayRule> dayRules = new ArrayList<>();
+        DaysOfTheWeek [] dayOfWeeks = DaysOfTheWeek.values();
+        int counter = 0;
+
+        for(int day = 0; day <7; day++){
+            DayRule dayRule = new DayRule();
+            dayRule.setDay(dayOfWeeks[counter]);
+            dayRule.setOpen(true);
+            dayRule.setRangeStartMinute(rangeStartMinute);
+            dayRule.setRangeEndMinute(rangeEndMinute);
+            dayRules.add(dayRule);
+        }
+        return dayRules;
     }
 }
