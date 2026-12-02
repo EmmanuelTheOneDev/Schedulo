@@ -1,9 +1,9 @@
 package com.schedulo.modules.provider.dtos.requests;
 
-import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Data;
 
@@ -20,7 +20,7 @@ public class RegisterServiceRequest {
     @NotBlank(message = "Input Name of service")
     private String serviceName;
 
-    @NotBlank(message = "Duration is required")
+    @Positive(message = "Duration must be greater than zero")
     private int durationInMinutes;
 
     @NotNull(message = "Cost of service per session is required")
