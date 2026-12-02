@@ -7,11 +7,20 @@ import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
+import com.schedulo.modules.provider.data.models.TimeChunk;
 import com.schedulo.modules.provider.data.repository.ProviderRepository;
 import com.schedulo.modules.provider.dtos.requests.RegisterServiceRequest;
 import com.schedulo.modules.provider.dtos.requests.UpdateBusinessNameRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdatePricePerChunkRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateServiceNameRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateTimeChunkRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateWorkingTimeRequest;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateBusinessNameResponse;
+import com.schedulo.modules.provider.dtos.responses.UpdatePricePerChunkResponse;
+import com.schedulo.modules.provider.dtos.responses.UpdateServiceNameResponse;
+import com.schedulo.modules.provider.dtos.responses.UpdateTimeChunkResponse;
+import com.schedulo.modules.provider.dtos.responses.UpdateWorkingTimeResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -42,7 +51,7 @@ public class ProviderServiceImpl implements ProviderService {
         Provider newProvider = mapRegister(request);
 
         newProvider.setTimeZone(setSystemTimeZone());
-        newProvider.setSlug(generateUniqueSlug(request.getBusinessName()));
+        newProvider.setSlug(generateUniqueSlug(request.getBusinessName(), null));
         newProvider.setWeekRules(populateDayRules(request.getRangeStartMinute(), request.getRangeEndMinute()));
 
         Provider saved = providerRepository.save(newProvider);
@@ -53,12 +62,10 @@ public class ProviderServiceImpl implements ProviderService {
     @Override
     public UpdateBusinessNameResponse updateBusinessName(UpdateBusinessNameRequest request) {
         validateId(request.getUserId());
-        validateProvider(request.getUserId());
-
-        Provider foundProvider = providerRepository.findByUserId(request.getUserId()).get();
+        Provider foundProvider = getProvider(request.getUserId());
 
         foundProvider.setBusinessName(request.getBusinessName());
-        foundProvider.setSlug(generateUniqueSlug(request.getBusinessName()));
+        foundProvider.setSlug(generateUniqueSlug(request.getBusinessName(), foundProvider.getSlug()));
 
         Provider updateProvider = providerRepository.save(foundProvider);
 
@@ -68,16 +75,67 @@ public class ProviderServiceImpl implements ProviderService {
         return response;
     }
 
-    private void validateProvider(String userId) {
-        if(providerRepository.findByUserId(userId).isEmpty()) throw new ProviderDoesNotExistException("Provider with userId " + userId + " does not exist");
+    @Override
+    public UpdateServiceNameResponse updateServiceName(UpdateServiceNameRequest request) {
+        validateId(request.getUserId());
+        Provider provider = getProvider(request.getUserId());
+        provider.setServiceName(request.getServiceName());
+        providerRepository.save(provider);
+
+        UpdateServiceNameResponse response = new UpdateServiceNameResponse();
+        response.setStatus(true);
+        return response;
     }
 
-    private String generateUniqueSlug(String businessName) {
-        String base = businessName.toLowerCase().replaceAll("[^a-z0-9]+", "-");
+    @Override
+    public UpdatePricePerChunkResponse updatePricePerChunk(UpdatePricePerChunkRequest request) {
+        validateId(request.getUserId());
+        Provider provider = getProvider(request.getUserId());
+        provider.setPricePerChunk(request.getPrice());
+        providerRepository.save(provider);
+
+        UpdatePricePerChunkResponse response = new UpdatePricePerChunkResponse();
+        response.setStatus(true);
+        return response;
+    }
+
+    @Override
+    public UpdateTimeChunkResponse updateTimeChunk(UpdateTimeChunkRequest request) {
+        validateId(request.getUserId());
+        Provider provider = getProvider(request.getUserId());
+        provider.setTimeChunk(new TimeChunk(request.getDurationInMinutes()));
+        providerRepository.save(provider);
+
+        UpdateTimeChunkResponse response = new UpdateTimeChunkResponse();
+        response.setStatus(true);
+        return response;
+    }
+
+    @Override
+    public UpdateWorkingTimeResponse updateWorkingTime(UpdateWorkingTimeRequest request) {
+        validateId(request.getUserId());
+        Provider provider = getProvider(request.getUserId());
+        provider.setWeekRules(populateDayRules(request.getRangeStartMinute(), request.getRangeEndMinute()));
+        providerRepository.save(provider);
+
+        UpdateWorkingTimeResponse response = new UpdateWorkingTimeResponse();
+        response.setStatus(true);
+        return response;
+    }
+
+    private Provider getProvider(String userId) {
+        return providerRepository.findByUserId(userId)
+                .orElseThrow(() -> new ProviderDoesNotExistException("Provider with userId " + userId + " does not exist"));
+    }
+
+    private String generateUniqueSlug(String businessName, String currentSlug) {
+        String base = businessName.toLowerCase()
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-+|-+$)", "");
 
         String slug = base;
         int counter = 2;
-        while (providerRepository.existsBySlug(slug)) {
+        while (providerRepository.existsBySlug(slug) && !slug.equals(currentSlug)) {
             slug = base + "-" + counter++;
         }
         return slug;
@@ -102,12 +160,9 @@ public class ProviderServiceImpl implements ProviderService {
 
     private List<DayRule> populateDayRules(int rangeStartMinute, int rangeEndMinute){
         List<DayRule> dayRules = new ArrayList<>();
-        DaysOfTheWeek [] dayOfWeeks = DaysOfTheWeek.values();
-        int counter = 0;
-
-        for(int day = 0; day <7; day++){
+        for (DaysOfTheWeek dayOfWeek : DaysOfTheWeek.values()) {
             DayRule dayRule = new DayRule();
-            dayRule.setDay(dayOfWeeks[counter]);
+            dayRule.setDay(dayOfWeek);
             dayRule.setOpen(true);
             dayRule.setRangeStartMinute(rangeStartMinute);
             dayRule.setRangeEndMinute(rangeEndMinute);

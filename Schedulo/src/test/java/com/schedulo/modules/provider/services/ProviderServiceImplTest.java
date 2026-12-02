@@ -12,9 +12,12 @@ import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
 import com.schedulo.modules.provider.data.models.TimeChunk;
 import com.schedulo.modules.provider.data.repository.ProviderRepository;
-import com.schedulo.modules.provider.dtos.requests.UpdateBusinessNameRequest;
 import com.schedulo.modules.provider.dtos.requests.RegisterServiceRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateBusinessNameRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdatePricePerChunkRequest;
 import com.schedulo.modules.provider.dtos.requests.UpdateServiceNameRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateTimeChunkRequest;
+import com.schedulo.modules.provider.dtos.requests.UpdateWorkingTimeRequest;
 import com.schedulo.modules.provider.dtos.responses.UpdateBusinessNameResponse;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateServiceNameResponse;
@@ -71,12 +74,10 @@ class ProviderServiceImplTest {
     }
     private List<DayRule> populateDayRules(int rangeStartMinute, int rangeEndMinute){
         List<DayRule> dayRules = new ArrayList<>();
-        DaysOfTheWeek [] dayOfWeeks = DaysOfTheWeek.values();
-        int counter = 0;
 
-        for(int day = 0; day <7; day++){
+        for (DaysOfTheWeek dayOfWeek : DaysOfTheWeek.values()) {
             DayRule dayRule = new DayRule();
-            dayRule.setDay(dayOfWeeks[counter]);
+            dayRule.setDay(dayOfWeek);
             dayRule.setOpen(true);
             dayRule.setRangeStartMinute(rangeStartMinute);
             dayRule.setRangeEndMinute(rangeEndMinute);
@@ -164,6 +165,7 @@ class ProviderServiceImplTest {
 
         Provider saved = providerRepository.findByUserId(userId).orElseThrow();
         assertEquals(7, saved.getWeekRules().size());
+        assertEquals(List.of(DaysOfTheWeek.values()), saved.getWeekRules().stream().map(DayRule::getDay).toList());
         assertFalse(saved.getWeekRules().isEmpty());
         assertTrue(saved.getWeekRules().stream().allMatch(rule ->
                 rule.getRangeStartMinute() == expectedStartMinute
@@ -205,18 +207,127 @@ class ProviderServiceImplTest {
         request.setUserId(userId);
         request.setServiceName("Updated Service");
 
-        UpdateServiceNameResponse response = new UpdateServiceNameResponse();
+        UpdateServiceNameResponse response = providerService.updateServiceName(request);
+        Provider provider = providerRepository.findByUserId(userId).orElseThrow();
 
-
-
+        assertEquals("Updated Service", provider.getServiceName());
+        assertTrue(response.isStatus());
     }
 
     @Test
-    void registerService_canChangePricePerChunk(){}
+    void registerService_canChangePricePerChunk(){
+        providerService.registerService(validRequest(userId));
+        UpdatePricePerChunkRequest request = new UpdatePricePerChunkRequest();
+        request.setUserId(userId);
+        request.setPrice(new BigDecimal("15000.75"));
+
+        var response = providerService.updatePricePerChunk(request);
+
+        assertEquals(new BigDecimal("15000.75"), providerRepository.findByUserId(userId)
+                .orElseThrow().getPricePerChunk());
+        assertTrue(response.isStatus());
+    }
 
     @Test
-    void registerService_canChangeTimeChunk(){}
+    void registerService_canChangeTimeChunk(){
+        providerService.registerService(validRequest(userId));
+        UpdateTimeChunkRequest request = new UpdateTimeChunkRequest();
+        request.setUserId(userId);
+        request.setDurationInMinutes(60);
+
+        var response = providerService.updateTimeChunk(request);
+
+        assertEquals(new TimeChunk(60), providerRepository.findByUserId(userId)
+                .orElseThrow().getTimeChunk());
+        assertTrue(response.isStatus());
+    }
 
     @Test
-    void registerService_canChangeWorkingTime(){}
+    void registerService_canChangeWorkingTime(){
+        providerService.registerService(validRequest(userId));
+        UpdateWorkingTimeRequest request = new UpdateWorkingTimeRequest();
+        request.setUserId(userId);
+        request.setRangeStartMinute(600);
+        request.setRangeEndMinute(1140);
+
+        var response = providerService.updateWorkingTime(request);
+        Provider provider = providerRepository.findByUserId(userId).orElseThrow();
+
+        assertEquals(populateDayRules(600, 1140), provider.getWeekRules());
+        assertTrue(response.isStatus());
+    }
+
+    @Test
+    void updateServiceMethods_rejectUnknownUser(){
+        UpdateServiceNameRequest serviceNameRequest = new UpdateServiceNameRequest();
+        serviceNameRequest.setUserId("invalid-user");
+        UpdatePricePerChunkRequest priceRequest = new UpdatePricePerChunkRequest();
+        priceRequest.setUserId("invalid-user");
+        UpdateTimeChunkRequest timeChunkRequest = new UpdateTimeChunkRequest();
+        timeChunkRequest.setUserId("invalid-user");
+        UpdateWorkingTimeRequest workingTimeRequest = new UpdateWorkingTimeRequest();
+        workingTimeRequest.setUserId("invalid-user");
+
+        assertAll(
+                () -> assertThrows(InvalidUserException.class, () -> providerService.updateServiceName(serviceNameRequest)),
+                () -> assertThrows(InvalidUserException.class, () -> providerService.updatePricePerChunk(priceRequest)),
+                () -> assertThrows(InvalidUserException.class, () -> providerService.updateTimeChunk(timeChunkRequest)),
+                () -> assertThrows(InvalidUserException.class, () -> providerService.updateWorkingTime(workingTimeRequest))
+        );
+        assertEquals(0, providerRepository.count());
+    }
+
+    @Test
+    void updateServiceMethods_rejectUserWithoutProvider(){
+        UpdateServiceNameRequest serviceNameRequest = new UpdateServiceNameRequest();
+        serviceNameRequest.setUserId(userId);
+        UpdatePricePerChunkRequest priceRequest = new UpdatePricePerChunkRequest();
+        priceRequest.setUserId(userId);
+        UpdateTimeChunkRequest timeChunkRequest = new UpdateTimeChunkRequest();
+        timeChunkRequest.setUserId(userId);
+        UpdateWorkingTimeRequest workingTimeRequest = new UpdateWorkingTimeRequest();
+        workingTimeRequest.setUserId(userId);
+
+        assertAll(
+                () -> assertThrows(ProviderDoesNotExistException.class, () -> providerService.updateServiceName(serviceNameRequest)),
+                () -> assertThrows(ProviderDoesNotExistException.class, () -> providerService.updatePricePerChunk(priceRequest)),
+                () -> assertThrows(ProviderDoesNotExistException.class, () -> providerService.updateTimeChunk(timeChunkRequest)),
+                () -> assertThrows(ProviderDoesNotExistException.class, () -> providerService.updateWorkingTime(workingTimeRequest))
+        );
+        assertEquals(0, providerRepository.count());
+    }
+
+    @Test
+    void updateBusinessName_keepsSlugWhenNameIsUnchanged(){
+        providerService.registerService(validRequest(userId));
+        UpdateBusinessNameRequest request = new UpdateBusinessNameRequest();
+        request.setUserId(userId);
+        request.setBusinessName("Lagos Wellness");
+
+        UpdateBusinessNameResponse response = providerService.updateBusinessName(request);
+
+        assertEquals("lagos-wellness", response.getUpdatedSlug());
+    }
+
+    @Test
+    void updateBusinessName_addsSuffixWhenSlugIsAlreadyTaken(){
+        providerService.registerService(validRequest(userId));
+
+        RegisterUserRequest secondUserRequest = new RegisterUserRequest();
+        secondUserRequest.setFullName("Second Provider Test User");
+        secondUserRequest.setEmail("provider-test-second@example.com");
+        secondUserRequest.setPassword("test-password");
+        String secondUserId = authenticationService.register(secondUserRequest).getUserId();
+        RegisterServiceRequest secondProviderRequest = validRequest(secondUserId);
+        secondProviderRequest.setBusinessName("Taken Business");
+        providerService.registerService(secondProviderRequest);
+
+        UpdateBusinessNameRequest request = new UpdateBusinessNameRequest();
+        request.setUserId(userId);
+        request.setBusinessName("Taken Business");
+
+        UpdateBusinessNameResponse response = providerService.updateBusinessName(request);
+
+        assertEquals("taken-business-2", response.getUpdatedSlug());
+    }
 }
