@@ -28,6 +28,19 @@ public class GlobalExceptionHandler {
                 .body( new ApiResponse( false, exception.getMessage()));
     }
 
+    @ExceptionHandler(BookingTimeSlotAlreadyTakenException.class)
+    public ResponseEntity<ApiResponse> handleBookingTimeSlotAlreadyTakenException(
+            BookingTimeSlotAlreadyTakenException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiResponse(false, exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidBookingRequestException.class)
+    public ResponseEntity<ApiResponse> handleInvalidBookingRequestException(InvalidBookingRequestException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse(false, exception.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse> handleValidation(MethodArgumentNotValidException exception) {
         String message = exception.getBindingResult().getFieldErrors().stream()

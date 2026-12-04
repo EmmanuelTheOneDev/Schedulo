@@ -1,0 +1,38 @@
+package com.schedulo.common.utils;
+
+import com.schedulo.modules.bookings.data.enums.BookingStatus;
+import com.schedulo.modules.bookings.data.models.Booking;
+import com.schedulo.modules.bookings.dtos.requests.BookMeetingRequest;
+import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
+import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
+import com.schedulo.modules.provider.data.models.Provider;
+
+import java.util.UUID;
+
+public class BookingMappers {
+
+    public static AvailableTimeChunkResponse mapChunk(BookMeetingRequest request){
+        AvailableTimeChunkResponse chunkResponse = new AvailableTimeChunkResponse();
+        chunkResponse.setDay(request.getDay());
+        chunkResponse.setStartMinute(request.getStartMinute());
+        chunkResponse.setEndMinute(request.getEndMinute());
+        return chunkResponse;
+    }
+
+    public static Booking mapBooking(Provider provider, BookMeetingRequest request){
+        Booking booking = new Booking();
+        booking.setSlug(provider.getSlug());
+        booking.setBookingId(provider.getSlug() + "-" + UUID.randomUUID());
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setDay(request.getDay());
+        booking.setStartMinute(request.getStartMinute());
+        booking.setEndMinute(request.getEndMinute());
+        return  booking;
+    }
+
+    public static BookMeetingResponse mapResponse(Booking booking){
+        BookMeetingResponse response = new BookMeetingResponse();
+        response.setBookingId(booking.getBookingId());
+        return response;
+    }
+}
