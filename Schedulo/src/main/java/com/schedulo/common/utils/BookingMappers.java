@@ -30,9 +30,12 @@ public class BookingMappers {
         return  booking;
     }
 
-    public static BookMeetingResponse mapResponse(Booking booking){
+    public static BookMeetingResponse mapResponse(Booking booking, Provider provider){
         BookMeetingResponse response = new BookMeetingResponse();
         response.setBookingId(booking.getBookingId());
+        response.setAllocatedTime(booking.getEndMinute() - booking.getStartMinute());
+        response.setServiceName(provider.getServiceName());
+        response.setProviderName(provider.getBusinessName());
         return response;
     }
 }

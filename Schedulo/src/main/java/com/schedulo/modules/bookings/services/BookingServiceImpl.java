@@ -69,7 +69,7 @@ public class BookingServiceImpl implements BookingService {
             throw slotAlreadyTaken(provider.getSlug(), request.getDay(), request.getStartMinute());
         }
 
-        return mapResponse(booking);
+        return mapResponse(booking, provider);
     }
 
     private List<AvailableTimeChunkResponse> generateAvailableTimeChunks(Provider provider) {

@@ -98,6 +98,9 @@ class BookingControllerTest {
     void testThatValidBookMeetingRequest_returnsCreated() {
         BookMeetingResponse response = new BookMeetingResponse();
         response.setBookingId("lagos-wellness-booking-123");
+        response.setAllocatedTime(30);
+        response.setServiceName("Massage");
+        response.setProviderName("Lagos Wellness");
         when(bookingService.bookMeeting(any(BookMeetingRequest.class))).thenReturn(response);
 
         mockMvc.perform(post("/api/booking/book-meeting")
@@ -112,7 +115,10 @@ class BookingControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(true))
-                .andExpect(jsonPath("$.data.bookingId").value("lagos-wellness-booking-123"));
+                .andExpect(jsonPath("$.data.bookingId").value("lagos-wellness-booking-123"))
+                .andExpect(jsonPath("$.data.allocatedTime").value(30))
+                .andExpect(jsonPath("$.data.serviceName").value("Massage"))
+                .andExpect(jsonPath("$.data.providerName").value("Lagos Wellness"));
 
         ArgumentCaptor<BookMeetingRequest> requestCaptor = ArgumentCaptor.forClass(BookMeetingRequest.class);
         verify(bookingService).bookMeeting(requestCaptor.capture());

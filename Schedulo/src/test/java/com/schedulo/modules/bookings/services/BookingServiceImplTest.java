@@ -157,6 +157,9 @@ class BookingServiceImplTest {
 
         assertNotNull(response.getBookingId());
         assertTrue(response.getBookingId().startsWith(slug + "-"));
+        assertEquals(30, response.getAllocatedTime());
+        assertEquals("Consultation", response.getServiceName());
+        assertEquals("Test Provider", response.getProviderName());
         Booking savedBooking = bookingRepository.findByBookingId(response.getBookingId()).orElseThrow();
         assertEquals(slug, savedBooking.getSlug());
         assertEquals(DaysOfTheWeek.MONDAY, savedBooking.getDay());
@@ -252,6 +255,8 @@ class BookingServiceImplTest {
     private void saveProvider(TimeChunk timeChunk, List<DayRule> weekRules) {
         Provider provider = new Provider();
         provider.setSlug(slug);
+        provider.setBusinessName("Test Provider");
+        provider.setServiceName("Consultation");
         provider.setTimeChunk(timeChunk);
         provider.setWeekRules(weekRules);
         providerRepository.save(provider);
