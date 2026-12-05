@@ -4,6 +4,7 @@ import com.schedulo.common.exceptions.BookingTimeSlotAlreadyTakenException;
 import com.schedulo.common.exceptions.GlobalExceptionHandler;
 import com.schedulo.modules.bookings.dtos.requests.BookMeetingRequest;
 import com.schedulo.modules.bookings.dtos.requests.CheckAvailabilityRequest;
+import com.schedulo.modules.bookings.dtos.response.AllocatedTimeResponse;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
 import com.schedulo.modules.bookings.dtos.response.CheckAvailabilityResponse;
@@ -98,7 +99,10 @@ class BookingControllerTest {
     void testThatValidBookMeetingRequest_returnsCreated() {
         BookMeetingResponse response = new BookMeetingResponse();
         response.setBookingId("lagos-wellness-booking-123");
-        response.setAllocatedTime(30);
+        AllocatedTimeResponse allocatedTime = new AllocatedTimeResponse();
+        allocatedTime.setStartMinute(540);
+        allocatedTime.setEndMinute(570);
+        response.setAllocatedTime(allocatedTime);
         response.setServiceName("Massage");
         response.setProviderName("Lagos Wellness");
         when(bookingService.bookMeeting(any(BookMeetingRequest.class))).thenReturn(response);
@@ -116,7 +120,8 @@ class BookingControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(true))
                 .andExpect(jsonPath("$.data.bookingId").value("lagos-wellness-booking-123"))
-                .andExpect(jsonPath("$.data.allocatedTime").value(30))
+                .andExpect(jsonPath("$.data.allocatedTime.startMinute").value(540))
+                .andExpect(jsonPath("$.data.allocatedTime.endMinute").value(570))
                 .andExpect(jsonPath("$.data.serviceName").value("Massage"))
                 .andExpect(jsonPath("$.data.providerName").value("Lagos Wellness"));
 

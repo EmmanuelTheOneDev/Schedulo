@@ -157,7 +157,8 @@ class BookingServiceImplTest {
 
         assertNotNull(response.getBookingId());
         assertTrue(response.getBookingId().startsWith(slug + "-"));
-        assertEquals(30, response.getAllocatedTime());
+        assertEquals(540, response.getAllocatedTime().getStartMinute());
+        assertEquals(570, response.getAllocatedTime().getEndMinute());
         assertEquals("Consultation", response.getServiceName());
         assertEquals("Test Provider", response.getProviderName());
         Booking savedBooking = bookingRepository.findByBookingId(response.getBookingId()).orElseThrow();

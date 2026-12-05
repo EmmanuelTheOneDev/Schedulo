@@ -3,6 +3,7 @@ package com.schedulo.common.utils;
 import com.schedulo.modules.bookings.data.enums.BookingStatus;
 import com.schedulo.modules.bookings.data.models.Booking;
 import com.schedulo.modules.bookings.dtos.requests.BookMeetingRequest;
+import com.schedulo.modules.bookings.dtos.response.AllocatedTimeResponse;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
 import com.schedulo.modules.provider.data.models.Provider;
@@ -33,7 +34,10 @@ public class BookingMappers {
     public static BookMeetingResponse mapResponse(Booking booking, Provider provider){
         BookMeetingResponse response = new BookMeetingResponse();
         response.setBookingId(booking.getBookingId());
-        response.setAllocatedTime(booking.getEndMinute() - booking.getStartMinute());
+        AllocatedTimeResponse allocatedTime = new AllocatedTimeResponse();
+        allocatedTime.setStartMinute(booking.getStartMinute());
+        allocatedTime.setEndMinute(booking.getEndMinute());
+        response.setAllocatedTime(allocatedTime);
         response.setServiceName(provider.getServiceName());
         response.setProviderName(provider.getBusinessName());
         return response;
