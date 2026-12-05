@@ -56,6 +56,7 @@ class ProviderServiceImplTest {
         RegisterUserRequest userRequest = new RegisterUserRequest();
         userRequest.setFullName("Provider Test User");
         userRequest.setEmail("provider-test-@example.com");
+        userRequest.setPhoneNumber("+2348012345678");
         userRequest.setPassword("test-password");
         RegisterUserResponse registeredUser = authenticationService.register(userRequest);
         userId = registeredUser.getUserId();
@@ -141,6 +142,7 @@ class ProviderServiceImplTest {
         RegisterUserRequest secondUserRequest = new RegisterUserRequest();
         secondUserRequest.setFullName("Second Provider Test User");
         secondUserRequest.setEmail("provider-test-second@example.com");
+        secondUserRequest.setPhoneNumber("+2348012345679");
         secondUserRequest.setPassword("test-password");
         String secondUserId = authenticationService.register(secondUserRequest).getUserId();
 
@@ -316,6 +318,7 @@ class ProviderServiceImplTest {
         RegisterUserRequest secondUserRequest = new RegisterUserRequest();
         secondUserRequest.setFullName("Second Provider Test User");
         secondUserRequest.setEmail("provider-test-second@example.com");
+        secondUserRequest.setPhoneNumber("+2348012345679");
         secondUserRequest.setPassword("test-password");
         String secondUserId = authenticationService.register(secondUserRequest).getUserId();
         RegisterServiceRequest secondProviderRequest = validRequest(secondUserId);

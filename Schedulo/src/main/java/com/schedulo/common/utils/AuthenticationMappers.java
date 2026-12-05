@@ -12,6 +12,7 @@ public class AuthenticationMappers {
         User newUser = new User();
         newUser.setFullName(userRequest.getFullName());
         newUser.setEmail(userRequest.getEmail());
+        newUser.setPhoneNumber(userRequest.getPhoneNumber());
         newUser.setPassword(userRequest.getPassword());
         newUser.setCreatedAt(LocalDateTime.now());
         return newUser;

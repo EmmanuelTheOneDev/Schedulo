@@ -49,6 +49,24 @@ class AuthenticationControllerTest {
 
     @Test
     @SneakyThrows
+    void testThatRegisterRequestWithoutPhoneNumber_returnsBadRequest() {
+        mockMvc.perform(post("/api/user/register")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "email":"test@example.com",
+                                  "fullName":"Test User",
+                                  "password":"password"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(false));
+
+        verifyNoInteractions(authenticationService);
+    }
+
+    @Test
+    @SneakyThrows
     void testThatInvalidLoginRequest_returnsBadRequest() {
         mockMvc.perform(post("/api/user/login")
                 .contentType("application/json")
@@ -74,6 +92,7 @@ class AuthenticationControllerTest {
                         {
                         "email":"test@example.com",
                         "fullName":"Test User",
+                        "phoneNumber":"+2348012345678",
                         "password":"password"
                         }
                         """))
@@ -86,6 +105,7 @@ class AuthenticationControllerTest {
         verify(authenticationService).register(requestCaptor.capture());
         assertEquals("test@example.com", requestCaptor.getValue().getEmail());
         assertEquals("Test User", requestCaptor.getValue().getFullName());
+        assertEquals("+2348012345678", requestCaptor.getValue().getPhoneNumber());
         assertEquals("password", requestCaptor.getValue().getPassword());
     }
 

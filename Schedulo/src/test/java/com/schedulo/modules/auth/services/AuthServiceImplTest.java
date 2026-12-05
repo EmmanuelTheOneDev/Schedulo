@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AuthServiceImplTest {
     private String fullName = "Segun Swims";
     private String email = "Shege@gmail.com";
+    private String phoneNumber = "+2348012345678";
     private String password = "qwertyuiop";
     private RegisterUserRequest userRequest;
 
@@ -34,6 +35,7 @@ public class AuthServiceImplTest {
         userRequest = new RegisterUserRequest();
         userRequest.setFullName(fullName);
         userRequest.setEmail(email);
+        userRequest.setPhoneNumber(phoneNumber);
         userRequest.setPassword(password);
     }
 
@@ -48,6 +50,7 @@ public class AuthServiceImplTest {
     public void testThatWhenIRegisterUser_UserDetailsIsSaved(){
         RegisterUserResponse userResponse = authenticationService.register(userRequest);
         assertEquals(fullName, userResponse.getFullName());
+        assertEquals(phoneNumber, userRepository.findByEmail(email).orElseThrow().getPhoneNumber());
     }
 
     @Test
