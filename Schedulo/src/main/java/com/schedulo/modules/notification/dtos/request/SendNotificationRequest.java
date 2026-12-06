@@ -1,6 +1,6 @@
 package com.schedulo.modules.notification.dtos.request;
 
-import com.schedulo.modules.notification.data.models.Channels;
+import com.schedulo.modules.notification.data.enums.Channels;
 import com.schedulo.modules.notification.data.models.Params;
 import lombok.Data;
 

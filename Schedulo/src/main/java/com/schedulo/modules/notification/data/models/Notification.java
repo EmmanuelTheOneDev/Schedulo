@@ -1,5 +1,6 @@
 package com.schedulo.modules.notification.data.models;
 
+import com.schedulo.modules.notification.data.enums.Channels;
 import lombok.Data;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
