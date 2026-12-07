@@ -26,4 +26,12 @@ public class Booking {
     private DaysOfTheWeek day;
     private int startMinute;
     private int endMinute;
+    private String customerName;
+    private String description;
+    private String providerUserId;
+    private String providerName;
+    private String serviceName;
+    private String timeZone;
+    private boolean notificationRequested;
+    private boolean notificationEventPublished;
 }

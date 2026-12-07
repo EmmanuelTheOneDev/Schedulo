@@ -49,8 +49,11 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public BookMeetingResponse bookMeeting(BookMeetingRequest request) {
-        if (request == null || request.getSlug() == null || request.getSlug().isBlank() || request.getDay() == null) {
-            throw new InvalidBookingRequestException("Provider slug and selected time chunk are required");
+        if (request == null || request.getSlug() == null || request.getSlug().isBlank() || request.getDay() == null
+                || request.getName() == null || request.getName().isBlank()
+                || request.getDescription() == null || request.getDescription().isBlank()) {
+            throw new InvalidBookingRequestException(
+                    "Provider slug, selected time chunk, booker name, and description are required");
         }
 
         Provider provider = providerRepository.findBySlug(request.getSlug())

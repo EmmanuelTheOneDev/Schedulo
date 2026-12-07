@@ -22,12 +22,20 @@ public class BookingMappers {
 
     public static Booking mapBooking(Provider provider, BookMeetingRequest request){
         Booking booking = new Booking();
+        // A confirmed booking keeps the provider and booker snapshots needed by the outbox relay.
         booking.setSlug(provider.getSlug());
         booking.setBookingId(provider.getSlug() + "-" + UUID.randomUUID());
         booking.setStatus(BookingStatus.CONFIRMED);
         booking.setDay(request.getDay());
         booking.setStartMinute(request.getStartMinute());
         booking.setEndMinute(request.getEndMinute());
+        booking.setCustomerName(request.getName());
+        booking.setDescription(request.getDescription());
+        booking.setProviderUserId(provider.getUserId());
+        booking.setProviderName(provider.getBusinessName());
+        booking.setServiceName(provider.getServiceName());
+        booking.setTimeZone(provider.getTimeZone());
+        booking.setNotificationRequested(true);
         return  booking;
     }
 

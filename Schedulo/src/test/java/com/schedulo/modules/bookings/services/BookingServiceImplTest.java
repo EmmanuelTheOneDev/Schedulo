@@ -167,6 +167,11 @@ class BookingServiceImplTest {
         assertEquals(540, savedBooking.getStartMinute());
         assertEquals(570, savedBooking.getEndMinute());
         assertEquals(BookingStatus.CONFIRMED, savedBooking.getStatus());
+        assertEquals("Jordan Lee", savedBooking.getCustomerName());
+        assertEquals("Initial consultation", savedBooking.getDescription());
+        assertEquals("provider-user-" + slug, savedBooking.getProviderUserId());
+        assertTrue(savedBooking.isNotificationRequested());
+        assertFalse(savedBooking.isNotificationEventPublished());
     }
 
     @Test
@@ -245,6 +250,26 @@ class BookingServiceImplTest {
                 () -> bookingService.bookMeeting(bookRequest(slug, null, 540, 570)));
     }
 
+    @Test
+    void bookMeeting_rejectsMissingBookerName() {
+        saveAvailableProvider();
+        BookMeetingRequest request = bookRequest(slug, DaysOfTheWeek.MONDAY, 540, 570);
+        request.setName(" ");
+
+        assertThrows(InvalidBookingRequestException.class, () -> bookingService.bookMeeting(request));
+        assertTrue(bookingRepository.findAllBySlugAndStatus(slug, BookingStatus.CONFIRMED).isEmpty());
+    }
+
+    @Test
+    void bookMeeting_rejectsMissingDescription() {
+        saveAvailableProvider();
+        BookMeetingRequest request = bookRequest(slug, DaysOfTheWeek.MONDAY, 540, 570);
+        request.setDescription(" ");
+
+        assertThrows(InvalidBookingRequestException.class, () -> bookingService.bookMeeting(request));
+        assertTrue(bookingRepository.findAllBySlugAndStatus(slug, BookingStatus.CONFIRMED).isEmpty());
+    }
+
     private void saveAvailableProvider() {
         saveProvider(30, List.of(dayRule(DaysOfTheWeek.MONDAY, true, 540, 600)));
     }
@@ -256,6 +281,7 @@ class BookingServiceImplTest {
     private void saveProvider(TimeChunk timeChunk, List<DayRule> weekRules) {
         Provider provider = new Provider();
         provider.setSlug(slug);
+        provider.setUserId("provider-user-" + slug);
         provider.setBusinessName("Test Provider");
         provider.setServiceName("Consultation");
         provider.setTimeChunk(timeChunk);
@@ -269,6 +295,8 @@ class BookingServiceImplTest {
         request.setDay(day);
         request.setStartMinute(startMinute);
         request.setEndMinute(endMinute);
+        request.setName("Jordan Lee");
+        request.setDescription("Initial consultation");
         return request;
     }
 

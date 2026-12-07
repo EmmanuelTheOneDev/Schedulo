@@ -96,6 +96,34 @@ class BookingControllerTest {
 
     @Test
     @SneakyThrows
+    void testThatBookMeetingWithoutName_returnsBadRequest() {
+        mockMvc.perform(post("/api/booking/book-meeting")
+                        .contentType("application/json")
+                        .content("""
+                                {"slug":"lagos-wellness","day":"MONDAY","startMinute":540,
+                                 "endMinute":570,"description":"Initial consultation"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
+    @SneakyThrows
+    void testThatBookMeetingWithoutDescription_returnsBadRequest() {
+        mockMvc.perform(post("/api/booking/book-meeting")
+                        .contentType("application/json")
+                        .content("""
+                                {"slug":"lagos-wellness","day":"MONDAY","startMinute":540,
+                                 "endMinute":570,"name":"Jordan Lee"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
+    @SneakyThrows
     void testThatValidBookMeetingRequest_returnsCreated() {
         BookMeetingResponse response = new BookMeetingResponse();
         response.setBookingId("lagos-wellness-booking-123");
@@ -114,7 +142,9 @@ class BookingControllerTest {
                                   "slug":"lagos-wellness",
                                   "day":"MONDAY",
                                   "startMinute":540,
-                                  "endMinute":570
+                                  "endMinute":570,
+                                  "name":"Jordan Lee",
+                                  "description":"Initial consultation"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -131,6 +161,8 @@ class BookingControllerTest {
         assertEquals(DaysOfTheWeek.MONDAY, requestCaptor.getValue().getDay());
         assertEquals(540, requestCaptor.getValue().getStartMinute());
         assertEquals(570, requestCaptor.getValue().getEndMinute());
+        assertEquals("Jordan Lee", requestCaptor.getValue().getName());
+        assertEquals("Initial consultation", requestCaptor.getValue().getDescription());
     }
 
     @Test
@@ -146,7 +178,9 @@ class BookingControllerTest {
                                   "slug":"lagos-wellness",
                                   "day":"MONDAY",
                                   "startMinute":540,
-                                  "endMinute":570
+                                  "endMinute":570,
+                                  "name":"Jordan Lee",
+                                  "description":"Initial consultation"
                                 }
                                 """))
                 .andExpect(status().isConflict())

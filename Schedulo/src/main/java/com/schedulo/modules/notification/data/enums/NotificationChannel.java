@@ -1,6 +1,6 @@
 package com.schedulo.modules.notification.data.enums;
 
-public enum Channels {
+public enum NotificationChannel {
     WHATSAPP,
     EMAIL,
 }

@@ -1,9 +1,9 @@
 package com.schedulo.modules.notification.services;
 
-import com.schedulo.modules.notification.dtos.request.SendNotificationRequest;
-import com.schedulo.modules.notification.dtos.response.SendNotificationResponse;
+import com.schedulo.modules.bookings.events.BookingCreatedEvent;
 
+/** Defines the booking-event notification operation used by the Kafka consumer. */
 public interface NotificationService {
-
-    SendNotificationResponse sendNotification(SendNotificationRequest request);
+    /** Delivers the confirmed booking event to each configured provider-owner channel. */
+    void sendBookingNotification(BookingCreatedEvent event);
 }

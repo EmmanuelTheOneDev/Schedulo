@@ -14,6 +14,10 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
 
     List<Booking> findAllBySlugAndStatus(String slug, BookingStatus status);
 
+    // The explicit request marker keeps pre-outbox bookings out of the asynchronous notification flow.
+    List<Booking> findTop100ByStatusAndNotificationRequestedTrueAndNotificationEventPublishedFalseOrderByIdAsc(
+            BookingStatus status);
+
     boolean existsBySlugAndDayAndStartMinuteAndEndMinuteAndStatus(
             String slug, DaysOfTheWeek day, int startMinute, int endMinute, BookingStatus status);
 }

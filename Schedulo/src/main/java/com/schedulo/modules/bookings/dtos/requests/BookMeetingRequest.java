@@ -19,4 +19,8 @@ public class BookMeetingRequest {
     @Min(1)
     @Max(1440)
     private int endMinute;
+    @NotBlank
+    private String name;
+    @NotBlank
+    private String description;
 }
