@@ -7,6 +7,5 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import java.util.Optional;
 
 public interface NotificationRepository extends MongoRepository<Notification, String> {
-    // Provides an explicit lookup seam for channel-level idempotency and retry processing.
     Optional<Notification> findByBookingIdAndChannel(String bookingId, NotificationChannel channel);
 }

@@ -4,19 +4,17 @@ import com.schedulo.modules.bookings.data.enums.BookingStatus;
 import com.schedulo.modules.bookings.data.models.Booking;
 import com.schedulo.modules.bookings.data.repository.BookingRepository;
 import com.schedulo.modules.bookings.events.BookingCreatedEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Relays persisted confirmed bookings to Kafka and leaves failed sends available for another poll. */
+@Slf4j
 @Component
 @ConditionalOnProperty(name = "schedulo.kafka.enabled", havingValue = "true", matchIfMissing = true)
 public class BookingEventPublisher {
-    private static final Logger LOGGER = LoggerFactory.getLogger(BookingEventPublisher.class);
 
     private final BookingRepository bookingRepository;
     private final KafkaTemplate<String, BookingCreatedEvent> kafkaTemplate;
@@ -31,7 +29,6 @@ public class BookingEventPublisher {
         this.bookingCreatedTopic = bookingCreatedTopic;
     }
 
-    /** Publishes only confirmed booking documents, so no event can precede a successful MongoDB save. */
     @Scheduled(fixedDelayString = "${schedulo.kafka.outbox.poll-interval-ms:1000}")
     public void publishPendingBookings() {
         bookingRepository.findTop100ByStatusAndNotificationRequestedTrueAndNotificationEventPublishedFalseOrderByIdAsc(
@@ -58,7 +55,7 @@ public class BookingEventPublisher {
             kafkaTemplate.send(bookingCreatedTopic, event.eventId(), event)
                     .whenComplete((result, failure) -> {
                         if (failure != null) {
-                            LOGGER.warn("Could not publish booking event {}; it will be retried", event.eventId(), failure);
+                            log.warn("Could not publish booking event {}; it will be retried", event.eventId(), failure);
                             return;
                         }
 
@@ -66,12 +63,12 @@ public class BookingEventPublisher {
                         try {
                             bookingRepository.save(booking);
                         } catch (RuntimeException exception) {
-                            LOGGER.warn("Could not mark booking event {} as published; it may be published again",
+                            log.warn("Could not mark booking event {} as published; it may be published again",
                                     event.eventId(), exception);
                         }
                     });
         } catch (RuntimeException exception) {
-            LOGGER.warn("Could not start publishing booking event {}; it will be retried", event.eventId(), exception);
+            log.warn("Could not start publishing booking event {}; it will be retried", event.eventId(), exception);
         }
     }
 }

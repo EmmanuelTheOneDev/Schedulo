@@ -9,14 +9,12 @@ import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/** Enables the Kafka listener and outbox scheduler and provisions the booking event topic. */
 @Configuration
 @EnableKafka
 @EnableScheduling
 @ConditionalOnProperty(name = "schedulo.kafka.enabled", havingValue = "true", matchIfMissing = true)
 public class KafkaConfiguration {
 
-    /** Declares the topic used for confirmed booking events when Kafka administration is available. */
     @Bean
     public NewTopic bookingCreatedTopic(
             @Value("${schedulo.kafka.booking-created-topic:booking-created}") String topicName,

@@ -14,7 +14,6 @@ import java.util.Date;
 @Document
 @CompoundIndex(name = "unique_booking_channel_notification", def = "{'bookingId': 1, 'channel': 1}", unique = true)
 public class Notification {
-    // The deterministic Mongo id prevents a booking/channel pair from being created twice.
     @Id
     private String id;
     private String userId;
@@ -22,7 +21,6 @@ public class Notification {
     private NotificationChannel channel;
     private NotificationPriority priority;
     private Params params;
-    // Existing status remains a simple delivered flag for API compatibility.
     private boolean status;
     private Date  createdAt;
     private Date updatedAt;
