@@ -20,7 +20,6 @@ public class BookingEventPublisher {
     private final KafkaTemplate<String, BookingCreatedEvent> kafkaTemplate;
     private final String bookingCreatedTopic;
 
-    /** Creates the scheduled relay using the booking store as its durable outbox. */
     public BookingEventPublisher(BookingRepository bookingRepository,
                                  KafkaTemplate<String, BookingCreatedEvent> kafkaTemplate,
                                  @Value("${schedulo.kafka.booking-created-topic:booking-created}") String bookingCreatedTopic) {
@@ -36,7 +35,6 @@ public class BookingEventPublisher {
                 .forEach(this::publish);
     }
 
-    /** Marks the outbox row only after Kafka acknowledges; an unsuccessful send remains eligible for retry. */
     private void publish(Booking booking) {
         BookingCreatedEvent event = new BookingCreatedEvent(
                 booking.getBookingId(),

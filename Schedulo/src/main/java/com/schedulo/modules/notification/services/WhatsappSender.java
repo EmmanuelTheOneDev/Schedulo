@@ -10,7 +10,6 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 import java.util.Map;
 
-/** Sends approved appointment templates through Meta's WhatsApp Business Cloud API. */
 @Component
 @ConditionalOnProperty(prefix = "notification.delivery", name = "external-enabled",
         havingValue = "true", matchIfMissing = true)
@@ -23,7 +22,6 @@ public class WhatsappSender implements NotificationSender {
     private final String templateName;
     private final String templateLanguage;
 
-    /** Configures the Meta API client from non-secret defaults and deployment-supplied credentials. */
     public WhatsappSender(RestClient.Builder restClientBuilder,
                           @Value("${notification.whatsapp.base-url:https://graph.facebook.com}") String baseUrl,
                           @Value("${notification.whatsapp.phone-number-id:}") String phoneNumberId,
@@ -40,13 +38,11 @@ public class WhatsappSender implements NotificationSender {
         this.restClient = restClientBuilder.baseUrl(baseUrl).build();
     }
 
-    /** Identifies this adapter as the WhatsApp channel. */
     @Override
     public NotificationChannel channel() {
         return NotificationChannel.WHATSAPP;
     }
 
-    /** Sends an approved template and includes the stable booking/channel key for status correlation. */
     @Override
     public void send(String recipient, String message, String idempotencyKey) {
         if (baseUrl == null || baseUrl.isBlank() || phoneNumberId == null || phoneNumberId.isBlank()

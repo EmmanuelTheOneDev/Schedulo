@@ -10,7 +10,6 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.stereotype.Component;
 
-/** Consumes confirmed booking events and retries notification failures independently of the booking API. */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "schedulo.kafka.enabled", havingValue = "true", matchIfMissing = true)
@@ -33,7 +32,6 @@ public class BookingCreatedEventListener {
         notificationService.sendBookingNotification(event);
     }
 
-    /** Records exhausted events in application logs after Spring Kafka routes them to the DLT. */
     @DltHandler
     public void handleDeadLetter(BookingCreatedEvent event) {
         log.error("Booking notification retries were exhausted for event {}", event.eventId());

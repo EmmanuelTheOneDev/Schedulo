@@ -21,14 +21,12 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-/** Resolves the provider owner and tracks email/WhatsApp results independently for each booking. */
 @Service
 public class NotificationServiceImpl implements NotificationService {
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
     private final List<NotificationSender> notificationSenders;
 
-    /** Injects the database and external delivery adapters used by the asynchronous worker. */
     public NotificationServiceImpl(UserRepository userRepository,
                                    NotificationRepository notificationRepository,
                                    List<NotificationSender> notificationSenders) {
@@ -39,7 +37,6 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void sendBookingNotification(BookingCreatedEvent event) {
-        // Kafka events are keyed by booking id, and channel state prevents duplicate confirmations on redelivery.
         if (event == null || event.bookingId() == null || event.bookingId().isBlank()
                 || event.providerUserId() == null || event.providerUserId().isBlank()) {
             throw new InvalidNotificationRequestException("Booking event and provider owner id are required");
@@ -55,14 +52,12 @@ public class NotificationServiceImpl implements NotificationService {
             deliverChannel(event, providerOwner, message, sender, deliveryFailures);
         }
 
-        // Throw only after attempting every channel so a temporary failure on one does not block the other.
         if (!deliveryFailures.isEmpty()) {
             throw new NotificationDeliveryException("One or more booking notification channels failed",
                     deliveryFailures.getFirst());
         }
     }
 
-    /** Persists pending state before network delivery and records each channel outcome for safe retries. */
     private void deliverChannel(BookingCreatedEvent event, User providerOwner, String message,
                                 NotificationSender sender, List<RuntimeException> deliveryFailures) {
         NotificationChannel channel = sender.channel();
@@ -117,7 +112,6 @@ public class NotificationServiceImpl implements NotificationService {
         notificationRepository.save(notification);
     }
 
-    /** Creates the deterministic Mongo document used to deduplicate one booking/channel pair. */
     private Notification newNotification(String id, BookingCreatedEvent event, NotificationChannel channel) {
         Notification notification = new Notification();
         notification.setId(id);
@@ -128,7 +122,6 @@ public class NotificationServiceImpl implements NotificationService {
         return notification;
     }
 
-    /** Uses the matching contact detail from the provider owner's account for each channel. */
     private String recipientFor(User providerOwner, NotificationChannel channel) {
         return switch (channel) {
             case EMAIL -> providerOwner.getEmail();
@@ -151,7 +144,6 @@ public class NotificationServiceImpl implements NotificationService {
         return params;
     }
 
-    /** Builds the human-readable appointment confirmation from the immutable event snapshot. */
     private String appointmentMessage(BookingCreatedEvent event) {
         String service = event.serviceName() == null || event.serviceName().isBlank()
                 ? "an appointment" : "a " + event.serviceName() + " appointment";
@@ -161,7 +153,6 @@ public class NotificationServiceImpl implements NotificationService {
                 + ". Details: " + event.description();
     }
 
-    /** Formats a minute-of-day value for appointment messages. */
     private String timeAt(int minuteOfDay) {
         return "%02d:%02d".formatted(minuteOfDay / 60, minuteOfDay % 60);
     }
