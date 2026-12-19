@@ -33,8 +33,9 @@ public class BookingController {
     }
 
     // ADDED for the provider dashboard: list a provider's confirmed appointments.
+    // The path variable is named explicitly because the build does not use the -parameters flag.
     @GetMapping("/provider/{userId}")
-    public ResponseEntity<ApiResponse> getProviderBookings(@PathVariable String userId) {
+    public ResponseEntity<ApiResponse> getProviderBookings(@PathVariable("userId") String userId) {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse(true, bookingService.getProviderBookings(userId)));
     }

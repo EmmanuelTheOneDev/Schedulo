@@ -63,8 +63,9 @@ public class ProviderController {
     }
 
     // ADDED for the provider dashboard: one call returns the provider's published settings.
+    // The path variable is named explicitly because the build does not use the -parameters flag.
     @GetMapping("/provider/{userId}")
-    public ResponseEntity<ApiResponse> getProviderDetails(@PathVariable String userId) {
+    public ResponseEntity<ApiResponse> getProviderDetails(@PathVariable("userId") String userId) {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse(true, providerService.getProviderDetails(userId)));
     }
