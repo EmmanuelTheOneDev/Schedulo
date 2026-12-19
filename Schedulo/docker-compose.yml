@@ -1,0 +1,44 @@
+# Local development stack for Schedulo.
+#
+# Runs the two services the booking-to-email notification flow needs:
+#   - MongoDB: stores users, providers, bookings and the booking outbox
+#   - Kafka (single-node KRaft, no ZooKeeper): carries BookingCreatedEvent
+#     from the outbox publisher to the notification listener
+#
+# Usage (with Docker Desktop installed):
+#   docker compose up -d
+#   then start the app with: mvn spring-boot:run
+#
+# SMTP is not included: point SMTP_HOST/SMTP_PORT/SMTP_USERNAME/SMTP_PASSWORD
+# at your Mailtrap sandbox (or another SMTP provider).
+services:
+  mongodb:
+    image: mongo:7
+    container_name: schedulo-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: schedulo-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # Single-node KRaft setup: this node is both broker and controller.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+
+volumes:
+  mongo-data:

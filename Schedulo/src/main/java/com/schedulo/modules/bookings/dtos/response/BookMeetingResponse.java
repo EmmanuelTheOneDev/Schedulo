@@ -8,4 +8,7 @@ public class BookMeetingResponse {
     private AllocatedTimeResponse allocatedTime;
     private String serviceName;
     private String providerName;
+    // ADDED: provider owner's phone number so the frontend can offer a "Notify on WhatsApp"
+    // (wa.me) button right after a booking. Null when the provider has no phone on file.
+    private String providerPhoneNumber;
 }

@@ -16,6 +16,21 @@
         <lombok.version>1.18.48</lombok.version>
     </properties>
 
+    <!-- ADDED for deployment: this project uses Spring milestone/RC versions
+         (spring-boot 4.2.0-M2, spring-kafka 4.2.0-M2, spring-security 7.2.0-RC1),
+         which are published to the Spring milestone repository, not Maven Central.
+         Without this, a fresh build on a hosting provider cannot resolve them. -->
+    <repositories>
+        <repository>
+            <id>spring-milestones</id>
+            <name>Spring Milestones</name>
+            <url>https://repo.spring.io/milestone</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
 
     <dependencies>
 
@@ -120,6 +135,21 @@
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
+            </plugin>
+            <!-- ADDED for deployment: without this plugin `mvn package` produces a
+                 plain thin jar that cannot be started with `java -jar`. `repackage`
+                 turns it into an executable Spring Boot jar for the Docker image. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

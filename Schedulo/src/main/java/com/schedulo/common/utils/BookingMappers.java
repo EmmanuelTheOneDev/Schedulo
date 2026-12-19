@@ -40,6 +40,13 @@ public class BookingMappers {
     }
 
     public static BookMeetingResponse mapResponse(Booking booking, Provider provider){
+        return mapResponse(booking, provider, null);
+    }
+
+    // ADDED: overload that also carries the provider owner's phone number for the frontend
+    // WhatsApp notify button. The original two-argument method is kept (delegating with null)
+    // so existing callers and tests are unaffected.
+    public static BookMeetingResponse mapResponse(Booking booking, Provider provider, String providerPhoneNumber){
         BookMeetingResponse response = new BookMeetingResponse();
         response.setBookingId(booking.getBookingId());
         AllocatedTimeResponse allocatedTime = new AllocatedTimeResponse();
@@ -48,6 +55,7 @@ public class BookingMappers {
         response.setAllocatedTime(allocatedTime);
         response.setServiceName(provider.getServiceName());
         response.setProviderName(provider.getBusinessName());
+        response.setProviderPhoneNumber(providerPhoneNumber);
         return response;
     }
 }

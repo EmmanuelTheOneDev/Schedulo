@@ -57,6 +57,8 @@ public class AuthenticationServiceImpl implements AuthenticationService{
 
         loginResponse.setFullName(foundUser.getFullName());
         loginResponse.setStatus(true);
+        // ADDED: include the user id so the frontend can use the provider endpoints after login.
+        loginResponse.setUserId(foundUser.getId());
         return loginResponse;
     }
 }

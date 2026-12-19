@@ -3,6 +3,9 @@ package com.schedulo.modules.bookings.services;
 import com.schedulo.common.exceptions.BookingTimeSlotAlreadyTakenException;
 import com.schedulo.common.exceptions.InvalidBookingRequestException;
 import com.schedulo.common.exceptions.ProviderDoesNotExistException;
+// ADDED: used to resolve the provider owner's phone number for the booking response.
+import com.schedulo.modules.auth.data.models.User;
+import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.bookings.data.enums.BookingStatus;
 import com.schedulo.modules.bookings.data.models.Booking;
 import com.schedulo.modules.bookings.data.repository.BookingRepository;
@@ -28,10 +31,15 @@ import static com.schedulo.common.utils.BookingMappers.*;
 public class BookingServiceImpl implements BookingService {
     private final ProviderRepository providerRepository;
     private final BookingRepository bookingRepository;
+    // ADDED: read-only lookup of the provider owner, used only to include a phone number
+    // in the booking response for the frontend WhatsApp notify button.
+    private final UserRepository userRepository;
 
-    public BookingServiceImpl(ProviderRepository providerRepository, BookingRepository bookingRepository) {
+    public BookingServiceImpl(ProviderRepository providerRepository, BookingRepository bookingRepository,
+                              UserRepository userRepository) {
         this.providerRepository = providerRepository;
         this.bookingRepository = bookingRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -72,7 +80,18 @@ public class BookingServiceImpl implements BookingService {
             throw slotAlreadyTaken(provider.getSlug(), request.getDay(), request.getStartMinute());
         }
 
-        return mapResponse(booking, provider);
+        return mapResponse(booking, provider, providerPhoneNumber(provider));
+    }
+
+    // ADDED: best-effort lookup of the provider owner's phone number. A missing user or a
+    // missing phone simply yields null so that booking keeps working exactly as before.
+    private String providerPhoneNumber(Provider provider) {
+        if (provider.getUserId() == null) {
+            return null;
+        }
+        return userRepository.findById(provider.getUserId())
+                .map(User::getPhoneNumber)
+                .orElse(null);
     }
 
     private List<AvailableTimeChunkResponse> generateAvailableTimeChunks(Provider provider) {

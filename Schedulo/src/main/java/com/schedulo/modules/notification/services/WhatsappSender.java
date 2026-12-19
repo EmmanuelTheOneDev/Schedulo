@@ -11,8 +11,11 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-@ConditionalOnProperty(prefix = "notification.delivery", name = "external-enabled",
-        havingValue = "true", matchIfMissing = true)
+// CHANGED: WhatsApp delivery is now opt-in. Email keeps its existing default-on behavior, while
+// this Meta Cloud API sender is only registered when notification.whatsapp.enabled=true. This lets
+// an email-only deployment (Mailtrap/SMTP) run without failing on an unconfigured WhatsApp channel.
+@ConditionalOnProperty(prefix = "notification.whatsapp", name = "enabled",
+        havingValue = "true", matchIfMissing = false)
 public class WhatsappSender implements NotificationSender {
     private final RestClient restClient;
     private final String baseUrl;
