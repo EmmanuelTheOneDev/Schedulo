@@ -21,9 +21,27 @@ Free tiers sleep or throttle, so the first request after idle can be slow.
 
 ## 2. Kafka
 
-- Managed (recommended): create a free Upstash Kafka or Redpanda Cloud cluster and copy the bootstrap servers plus the SASL username/password.
+- Managed (recommended): create a free **Aiven for Apache Kafka** service (no card). Copy the
+  Kafka service URI, SASL user/password and CA certificate from the Aiven console.
 - Or run Kafka on a VPS with `docker-compose.yml`.
 - Or skip Kafka: set `SCHEDULO_KAFKA_ENABLED=false`. Booking still works, but no automatic emails are sent.
+
+### Aiven settings used by this project
+
+The Aiven project CA lives in `Schedulo/src/main/resources/aiven-ca.pem` and is packaged as
+`aiven-truststore.p12` (public certificate only, password `changeit`). The Docker image copies it
+to `/app/aiven-truststore.p12`.
+
+```
+KAFKA_BOOTSTRAP_SERVERS=<service>.<project>.a.aivencloud.com:<port>
+SPRING_KAFKA_SECURITY_PROTOCOL=SASL_SSL
+SPRING_KAFKA_SASL_MECHANISM=PLAIN
+SPRING_KAFKA_SASL_JAAS_CONFIG=org.apache.kafka.common.security.plain.PlainLoginModule required username="avnadmin" password="<password>";
+SPRING_KAFKA_SSL_TRUSTSTORE_LOCATION=/app/aiven-truststore.p12
+SPRING_KAFKA_SSL_TRUSTSTORE_PASSWORD=changeit
+SPRING_KAFKA_SSL_TRUSTSTORE_TYPE=PKCS12
+SCHEDULO_KAFKA_ENABLED=true
+```
 
 ## 3. Backend on Render
 
@@ -33,10 +51,13 @@ Free tiers sleep or throttle, so the first request after idle can be slow.
 ```
 SPRING_DATA_MONGODB_URI=mongodb+srv://...
 KAFKA_BOOTSTRAP_SERVERS=<kafka bootstrap>
-# Kafka SASL (managed providers; names depend on provider, e.g. Upstash needs these)
-KAFKA_SECURITY_PROTOCOL=SASL_SSL
-KAFKA_SASL_MECHANISM=SCRAM-SHA-256
-KAFKA_SASL_JAAS_CONFIG=org.apache.kafka.common.security.scram.ScramLoginModule required username="..." password="...";
+# Kafka SASL/TLS (Aiven values; see section 2)
+SPRING_KAFKA_SECURITY_PROTOCOL=SASL_SSL
+SPRING_KAFKA_SASL_MECHANISM=PLAIN
+SPRING_KAFKA_SASL_JAAS_CONFIG=...
+SPRING_KAFKA_SSL_TRUSTSTORE_LOCATION=/app/aiven-truststore.p12
+SPRING_KAFKA_SSL_TRUSTSTORE_PASSWORD=changeit
+SPRING_KAFKA_SSL_TRUSTSTORE_TYPE=PKCS12
 SCHEDULO_KAFKA_ENABLED=true
 SMTP_HOST=...
 SMTP_PORT=587

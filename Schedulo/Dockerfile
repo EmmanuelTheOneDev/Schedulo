@@ -15,6 +15,9 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 COPY --from=build /app/target/*.jar app.jar
+# The Aiven project CA (public certificate only) is a Kafka truststore, not a secret.
+# It is copied as a file because the Kafka client needs a real filesystem path.
+COPY --from=build /app/target/classes/aiven-truststore.p12 /app/aiven-truststore.p12
 
 # Hosts usually inject PORT; Spring reads SERVER_PORT via application.properties default.
 ENV SERVER_PORT=8080
