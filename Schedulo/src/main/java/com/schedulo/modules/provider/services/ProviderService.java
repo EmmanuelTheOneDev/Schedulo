@@ -27,4 +27,7 @@ public interface ProviderService {
     UpdateTimeChunkResponse updateTimeChunk(UpdateTimeChunkRequest request);
 
     UpdateWorkingTimeResponse updateWorkingTime(UpdateWorkingTimeRequest request);
+
+    // ADDED for the provider dashboard: one call returns the provider's published settings.
+    com.schedulo.modules.provider.dtos.responses.ProviderDetailsResponse getProviderDetails(String userId);
 }

@@ -30,12 +30,14 @@ public class AuthenticationServiceImpl implements AuthenticationService{
 
     @Override
     public RegisterUserResponse register(RegisterUserRequest userRequest) {
-        Optional<User> userOptional = userRepository.findByEmail(userRequest.getEmail());
+        // ADDED: normalize the email so "User@Mail.com " and "user@mail.com" are the same account.
+        String email = userRequest.getEmail().trim().toLowerCase();
+        Optional<User> userOptional = userRepository.findByEmail(email);
         if(userOptional.isPresent()) throw new ExistingUserException("Email already exist");
 
         User newUser = new User();
         newUser.setFullName(userRequest.getFullName());
-        newUser.setEmail(userRequest.getEmail());
+        newUser.setEmail(email);
         newUser.setPhoneNumber(userRequest.getPhoneNumber());
         newUser.setPassword(passwordEncoder.encode(userRequest.getPassword()));
         newUser.setCreatedAt(LocalDateTime.now());
@@ -46,7 +48,8 @@ public class AuthenticationServiceImpl implements AuthenticationService{
 
     @Override
     public LoginResponse login(LoginRequest request) {
-        Optional<User> userOptional = userRepository.findByEmail(request.getEmail());
+        // ADDED: same email normalization as registration, so login matches regardless of case/spaces.
+        Optional<User> userOptional = userRepository.findByEmail(request.getEmail().trim().toLowerCase());
         LoginResponse loginResponse = new LoginResponse();
 
         if(userOptional.isEmpty()) throw new UserNotFoundException("User not found");

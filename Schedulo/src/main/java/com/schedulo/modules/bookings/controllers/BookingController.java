@@ -31,4 +31,11 @@ public class BookingController {
         BookMeetingResponse response = bookingService.bookMeeting(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse(true, response));
     }
+
+    // ADDED for the provider dashboard: list a provider's confirmed appointments.
+    @GetMapping("/provider/{userId}")
+    public ResponseEntity<ApiResponse> getProviderBookings(@PathVariable String userId) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new ApiResponse(true, bookingService.getProviderBookings(userId)));
+    }
 }

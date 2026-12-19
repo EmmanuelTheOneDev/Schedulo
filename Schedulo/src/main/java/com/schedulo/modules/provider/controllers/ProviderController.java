@@ -61,4 +61,11 @@ public class ProviderController {
         UpdateWorkingTimeResponse response = providerService.updateWorkingTime(request);
         return ResponseEntity.status(HttpStatus.OK).body(new ApiResponse(true, response));
     }
+
+    // ADDED for the provider dashboard: one call returns the provider's published settings.
+    @GetMapping("/provider/{userId}")
+    public ResponseEntity<ApiResponse> getProviderDetails(@PathVariable String userId) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new ApiResponse(true, providerService.getProviderDetails(userId)));
+    }
 }

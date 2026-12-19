@@ -50,4 +50,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiResponse(false, message));
     }
+
+    // ADDED for the provider dashboard: a missing provider profile returns 404 instead of 500.
+    @ExceptionHandler(ProviderDoesNotExistException.class)
+    public ResponseEntity<ApiResponse> handleProviderDoesNotExistException(ProviderDoesNotExistException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiResponse(false, exception.getMessage()));
+    }
+
+    // ADDED for the provider dashboard: an unknown user id returns 400 instead of 500.
+    @ExceptionHandler(InvalidUserException.class)
+    public ResponseEntity<ApiResponse> handleInvalidUserException(InvalidUserException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse(false, exception.getMessage()));
+    }
 }

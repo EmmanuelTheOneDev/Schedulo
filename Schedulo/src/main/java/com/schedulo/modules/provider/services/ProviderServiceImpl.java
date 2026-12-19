@@ -16,6 +16,8 @@ import com.schedulo.modules.provider.dtos.requests.UpdateServiceNameRequest;
 import com.schedulo.modules.provider.dtos.requests.UpdateTimeChunkRequest;
 import com.schedulo.modules.provider.dtos.requests.UpdateWorkingTimeRequest;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
+// ADDED for the provider dashboard.
+import com.schedulo.modules.provider.dtos.responses.ProviderDetailsResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateBusinessNameResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdatePricePerChunkResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateServiceNameResponse;
@@ -126,6 +128,24 @@ public class ProviderServiceImpl implements ProviderService {
     private Provider getProvider(String userId) {
         return providerRepository.findByUserId(userId)
                 .orElseThrow(() -> new ProviderDoesNotExistException("Provider with userId " + userId + " does not exist"));
+    }
+
+    // ADDED for the provider dashboard: exposes the provider's current published settings.
+    @Override
+    public ProviderDetailsResponse getProviderDetails(String userId) {
+        validateId(userId);
+        Provider provider = getProvider(userId);
+
+        ProviderDetailsResponse response = new ProviderDetailsResponse();
+        response.setUserId(provider.getUserId());
+        response.setBusinessName(provider.getBusinessName());
+        response.setSlug(provider.getSlug());
+        response.setServiceName(provider.getServiceName());
+        response.setTimeZone(provider.getTimeZone());
+        response.setChunkDuration(provider.getTimeChunk() == null ? 0 : provider.getTimeChunk().getChunkDuration());
+        response.setPricePerChunk(provider.getPricePerChunk());
+        response.setWeekRules(provider.getWeekRules());
+        return response;
     }
 
     private String generateUniqueSlug(String businessName, String currentSlug) {

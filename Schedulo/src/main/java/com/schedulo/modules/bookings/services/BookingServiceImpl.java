@@ -14,6 +14,8 @@ import com.schedulo.modules.bookings.dtos.requests.CheckAvailabilityRequest;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
 import com.schedulo.modules.bookings.dtos.response.CheckAvailabilityResponse;
+// ADDED for the provider dashboard.
+import com.schedulo.modules.bookings.dtos.response.ProviderBookingResponse;
 import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
@@ -23,6 +25,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import static com.schedulo.common.utils.BookingMappers.*;
@@ -92,6 +95,35 @@ public class BookingServiceImpl implements BookingService {
         return userRepository.findById(provider.getUserId())
                 .map(User::getPhoneNumber)
                 .orElse(null);
+    }
+
+    // ADDED for the provider dashboard: returns the provider's confirmed bookings
+    // sorted Monday-first, then by start time, so the frontend can render the week.
+    @Override
+    public List<ProviderBookingResponse> getProviderBookings(String userId) {
+        if (userId == null || userId.isBlank()) {
+            throw new InvalidBookingRequestException("Provider user id is required");
+        }
+        return bookingRepository.findAllByProviderUserIdAndStatus(userId, BookingStatus.CONFIRMED)
+                .stream()
+                .sorted(Comparator.comparing(Booking::getDay)
+                        .thenComparingInt(Booking::getStartMinute))
+                .map(this::mapProviderBooking)
+                .toList();
+    }
+
+    // ADDED: maps a Booking document to the dashboard's compact response.
+    private ProviderBookingResponse mapProviderBooking(Booking booking) {
+        ProviderBookingResponse response = new ProviderBookingResponse();
+        response.setBookingId(booking.getBookingId());
+        response.setDay(booking.getDay());
+        response.setStartMinute(booking.getStartMinute());
+        response.setEndMinute(booking.getEndMinute());
+        response.setCustomerName(booking.getCustomerName());
+        response.setDescription(booking.getDescription());
+        response.setServiceName(booking.getServiceName());
+        response.setStatus(booking.getStatus());
+        return response;
     }
 
     private List<AvailableTimeChunkResponse> generateAvailableTimeChunks(Provider provider) {

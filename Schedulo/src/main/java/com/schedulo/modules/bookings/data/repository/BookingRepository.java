@@ -19,4 +19,7 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
 
     boolean existsBySlugAndDayAndStartMinuteAndEndMinuteAndStatus(
             String slug, DaysOfTheWeek day, int startMinute, int endMinute, BookingStatus status);
+
+    // ADDED for the provider dashboard: every confirmed booking belonging to one provider.
+    List<Booking> findAllByProviderUserIdAndStatus(String providerUserId, BookingStatus status);
 }
