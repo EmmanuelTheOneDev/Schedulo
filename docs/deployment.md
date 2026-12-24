@@ -68,7 +68,21 @@ SMTP_STARTTLS_ENABLE=true
 NOTIFICATION_EMAIL_FROM=no-reply@yourdomain.com
 NOTIFICATION_WHATSAPP_ENABLED=false
 SCHEDULO_CORS_ALLOWED_ORIGINS=https://your-frontend.vercel.app
+# Optional: AI intake assistant (conversation only; never creates bookings)
+AI_BASE_URL=https://opencode.ai/inference/go
+AI_API_KEY=<backend-only key>
+AI_MODEL=deepseek-v4.1-flash
+AI_MAX_QUESTIONS=10
 ```
+
+### AI intake boundary
+
+`POST /api/ai/intake` runs a maximum of `AI_MAX_QUESTIONS` turns, collects a brief for the
+provider (customer name, visit reason, preferred day and time), and injects the provider's real
+open slots from `BookingService.checkAvailability` into the prompt. It can only return a proposed
+slot or real alternatives for the chosen day. The customer then calls the existing
+`POST /api/booking/book-meeting` after explicit confirmation; the AI never writes bookings.
+`AI_API_KEY` stays on Render only and is never sent to the browser.
 
 The app listens on the host's `PORT` (see `server.port` in `application.properties`).
 

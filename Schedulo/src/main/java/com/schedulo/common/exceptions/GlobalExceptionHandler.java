@@ -64,4 +64,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiResponse(false, exception.getMessage()));
     }
+
+    // ADDED for the AI intake module: model/provider failures surface as 502 instead of 500.
+    @ExceptionHandler(AiServiceException.class)
+    public ResponseEntity<ApiResponse> handleAiServiceException(AiServiceException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(new ApiResponse(false, exception.getMessage()));
+    }
 }
