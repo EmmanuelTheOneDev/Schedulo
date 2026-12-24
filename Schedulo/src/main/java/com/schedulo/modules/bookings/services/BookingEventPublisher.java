@@ -1,5 +1,6 @@
 package com.schedulo.modules.bookings.services;
 
+import com.schedulo.common.utils.BookingMappers;
 import com.schedulo.modules.bookings.data.enums.BookingStatus;
 import com.schedulo.modules.bookings.data.models.Booking;
 import com.schedulo.modules.bookings.data.repository.BookingRepository;
@@ -36,18 +37,8 @@ public class BookingEventPublisher {
     }
 
     private void publish(Booking booking) {
-        BookingCreatedEvent event = new BookingCreatedEvent(
-                booking.getBookingId(),
-                booking.getBookingId(),
-                booking.getProviderUserId(),
-                booking.getProviderName(),
-                booking.getServiceName(),
-                booking.getCustomerName(),
-                booking.getDescription(),
-                booking.getDay(),
-                booking.getStartMinute(),
-                booking.getEndMinute(),
-                booking.getTimeZone());
+        // CHANGED: booking-to-event mapping moved to BookingMappers.
+        BookingCreatedEvent event = BookingMappers.mapBookingCreatedEvent(booking);
 
         try {
             kafkaTemplate.send(bookingCreatedTopic, event.eventId(), event)

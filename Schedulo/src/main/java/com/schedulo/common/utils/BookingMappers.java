@@ -6,8 +6,13 @@ import com.schedulo.modules.bookings.dtos.requests.BookMeetingRequest;
 import com.schedulo.modules.bookings.dtos.response.AllocatedTimeResponse;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
+import com.schedulo.modules.bookings.dtos.response.CheckAvailabilityResponse;
+import com.schedulo.modules.bookings.dtos.response.ProviderBookingResponse;
+import com.schedulo.modules.bookings.events.BookingCreatedEvent;
+import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import com.schedulo.modules.provider.data.models.Provider;
 
+import java.util.List;
 import java.util.UUID;
 
 public class BookingMappers {
@@ -18,6 +23,22 @@ public class BookingMappers {
         chunkResponse.setStartMinute(request.getStartMinute());
         chunkResponse.setEndMinute(request.getEndMinute());
         return chunkResponse;
+    }
+
+    // ADDED: creates one available chunk response (used by the availability calculation).
+    public static AvailableTimeChunkResponse mapAvailableTimeChunk(DaysOfTheWeek day, int startMinute, int endMinute) {
+        AvailableTimeChunkResponse chunkResponse = new AvailableTimeChunkResponse();
+        chunkResponse.setDay(day);
+        chunkResponse.setStartMinute(startMinute);
+        chunkResponse.setEndMinute(endMinute);
+        return chunkResponse;
+    }
+
+    // ADDED: availability response mapping moved out of BookingServiceImpl.
+    public static CheckAvailabilityResponse mapAvailabilityResponse(List<AvailableTimeChunkResponse> availableTimeChunks) {
+        CheckAvailabilityResponse response = new CheckAvailabilityResponse();
+        response.setAvailableTimeChunks(availableTimeChunks);
+        return response;
     }
 
     public static Booking mapBooking(Provider provider, BookMeetingRequest request){
@@ -57,5 +78,35 @@ public class BookingMappers {
         response.setProviderName(provider.getBusinessName());
         response.setProviderPhoneNumber(providerPhoneNumber);
         return response;
+    }
+
+    // ADDED: dashboard booking mapping moved out of BookingServiceImpl.
+    public static ProviderBookingResponse mapProviderBooking(Booking booking) {
+        ProviderBookingResponse response = new ProviderBookingResponse();
+        response.setBookingId(booking.getBookingId());
+        response.setDay(booking.getDay());
+        response.setStartMinute(booking.getStartMinute());
+        response.setEndMinute(booking.getEndMinute());
+        response.setCustomerName(booking.getCustomerName());
+        response.setDescription(booking.getDescription());
+        response.setServiceName(booking.getServiceName());
+        response.setStatus(booking.getStatus());
+        return response;
+    }
+
+    // ADDED: booking-to-event mapping moved out of BookingEventPublisher.
+    public static BookingCreatedEvent mapBookingCreatedEvent(Booking booking) {
+        return new BookingCreatedEvent(
+                booking.getBookingId(),
+                booking.getBookingId(),
+                booking.getProviderUserId(),
+                booking.getProviderName(),
+                booking.getServiceName(),
+                booking.getCustomerName(),
+                booking.getDescription(),
+                booking.getDay(),
+                booking.getStartMinute(),
+                booking.getEndMinute(),
+                booking.getTimeZone());
     }
 }

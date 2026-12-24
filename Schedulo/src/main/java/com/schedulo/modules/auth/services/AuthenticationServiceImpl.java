@@ -9,38 +9,35 @@ import com.schedulo.modules.auth.dtos.requests.LoginRequest;
 import com.schedulo.modules.auth.dtos.requests.RegisterUserRequest;
 import com.schedulo.modules.auth.dtos.responses.LoginResponse;
 import com.schedulo.modules.auth.dtos.responses.RegisterUserResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 
+import static com.schedulo.common.utils.AuthenticationMappers.mapLogin;
 import static com.schedulo.common.utils.AuthenticationMappers.mapNew;
 import static com.schedulo.common.utils.AuthenticationMappers.mapRegister;
 
 @Service
 public class AuthenticationServiceImpl implements AuthenticationService{
-    @Autowired
-    private UserRepository userRepository;
+    // CHANGED: constructor injection with final fields (testable, no field reflection).
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
+    public AuthenticationServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     @Override
     public RegisterUserResponse register(RegisterUserRequest userRequest) {
-        // ADDED: normalize the email so "User@Mail.com " and "user@mail.com" are the same account.
+        // Normalize the email so "User@Mail.com " and "user@mail.com" are the same account.
         String email = userRequest.getEmail().trim().toLowerCase();
         Optional<User> userOptional = userRepository.findByEmail(email);
         if(userOptional.isPresent()) throw new ExistingUserException("Email already exist");
 
-        User newUser = new User();
-        newUser.setFullName(userRequest.getFullName());
-        newUser.setEmail(email);
-        newUser.setPhoneNumber(userRequest.getPhoneNumber());
-        newUser.setPassword(passwordEncoder.encode(userRequest.getPassword()));
-        newUser.setCreatedAt(LocalDateTime.now());
+        // CHANGED: entity construction moved to AuthenticationMappers.
+        User newUser = mapRegister(userRequest, email, passwordEncoder.encode(userRequest.getPassword()));
         User savedUser = userRepository.save(newUser);
 
         return mapNew(savedUser);
@@ -48,9 +45,7 @@ public class AuthenticationServiceImpl implements AuthenticationService{
 
     @Override
     public LoginResponse login(LoginRequest request) {
-        // ADDED: same email normalization as registration, so login matches regardless of case/spaces.
         Optional<User> userOptional = userRepository.findByEmail(request.getEmail().trim().toLowerCase());
-        LoginResponse loginResponse = new LoginResponse();
 
         if(userOptional.isEmpty()) throw new UserNotFoundException("User not found");
 
@@ -58,10 +53,7 @@ public class AuthenticationServiceImpl implements AuthenticationService{
 
         if(!passwordEncoder.matches(request.getPassword(), foundUser.getPassword())) throw new IncorrectPasswordException("Password Is Incorrect");
 
-        loginResponse.setFullName(foundUser.getFullName());
-        loginResponse.setStatus(true);
-        // ADDED: include the user id so the frontend can use the provider endpoints after login.
-        loginResponse.setUserId(foundUser.getId());
-        return loginResponse;
+        // CHANGED: response construction moved to AuthenticationMappers (includes userId).
+        return mapLogin(foundUser);
     }
 }

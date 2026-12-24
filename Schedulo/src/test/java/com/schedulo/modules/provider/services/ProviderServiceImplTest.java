@@ -21,6 +21,8 @@ import com.schedulo.modules.provider.dtos.requests.UpdateWorkingTimeRequest;
 import com.schedulo.modules.provider.dtos.responses.UpdateBusinessNameResponse;
 import com.schedulo.modules.provider.dtos.responses.RegisterServiceResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateServiceNameResponse;
+// ADDED for getProviderDetails coverage.
+import com.schedulo.modules.provider.dtos.responses.ProviderDetailsResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -332,5 +334,34 @@ class ProviderServiceImplTest {
         UpdateBusinessNameResponse response = providerService.updateBusinessName(request);
 
         assertEquals("taken-business-2", response.getUpdatedSlug());
+    }
+
+    // ADDED: coverage for the dashboard endpoint's service method.
+    @Test
+    void getProviderDetails_returnsPublishedSettings(){
+        providerService.registerService(validRequest(userId));
+
+        ProviderDetailsResponse response = providerService.getProviderDetails(userId);
+
+        assertEquals(userId, response.getUserId());
+        assertEquals("Lagos Wellness", response.getBusinessName());
+        assertEquals("lagos-wellness", response.getSlug());
+        assertEquals("Consultation", response.getServiceName());
+        assertEquals("GMT+01:00", response.getTimeZone());
+        assertEquals(45, response.getChunkDuration());
+        assertEquals(new BigDecimal("12500.00"), response.getPricePerChunk());
+        assertEquals(populateDayRules(540, 1020), response.getWeekRules());
+    }
+
+    // ADDED: coverage for getProviderDetails error path (provider profile missing).
+    @Test
+    void getProviderDetails_withoutRegisteredProviderThrowsException(){
+        assertThrows(ProviderDoesNotExistException.class, () -> providerService.getProviderDetails(userId));
+    }
+
+    // ADDED: coverage for getProviderDetails error path (unknown user).
+    @Test
+    void getProviderDetails_withInvalidUserThrowsException(){
+        assertThrows(InvalidUserException.class, () -> providerService.getProviderDetails("invalid-user"));
     }
 }

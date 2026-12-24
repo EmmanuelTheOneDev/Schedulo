@@ -3,6 +3,9 @@ package com.schedulo.modules.bookings.services;
 import com.schedulo.common.exceptions.BookingTimeSlotAlreadyTakenException;
 import com.schedulo.common.exceptions.InvalidBookingRequestException;
 import com.schedulo.common.exceptions.ProviderDoesNotExistException;
+// ADDED for provider phone number coverage.
+import com.schedulo.modules.auth.data.models.User;
+import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.bookings.data.enums.BookingStatus;
 import com.schedulo.modules.bookings.data.models.Booking;
 import com.schedulo.modules.bookings.data.repository.BookingRepository;
@@ -11,6 +14,8 @@ import com.schedulo.modules.bookings.dtos.requests.CheckAvailabilityRequest;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
 import com.schedulo.modules.bookings.dtos.response.CheckAvailabilityResponse;
+// ADDED for dashboard bookings coverage.
+import com.schedulo.modules.bookings.dtos.response.ProviderBookingResponse;
 import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import com.schedulo.modules.provider.data.models.DayRule;
 import com.schedulo.modules.provider.data.models.Provider;
@@ -44,6 +49,10 @@ class BookingServiceImplTest {
     @Autowired
     private BookingServiceImpl bookingService;
 
+    // ADDED: used by the provider phone number test.
+    @Autowired
+    private UserRepository userRepository;
+
     private String slug;
 
     @BeforeEach
@@ -56,6 +65,8 @@ class BookingServiceImplTest {
         bookingRepository.deleteAll(bookingRepository.findAllBySlugAndStatus(slug, BookingStatus.CONFIRMED));
         bookingRepository.findByBookingId(slug + "-cancelled").ifPresent(bookingRepository::delete);
         providerRepository.findBySlug(slug).ifPresent(providerRepository::delete);
+        // ADDED: remove the provider owner user created by the phone number test.
+        userRepository.findById("provider-user-" + slug).ifPresent(userRepository::delete);
     }
 
     @Test
@@ -268,6 +279,49 @@ class BookingServiceImplTest {
 
         assertThrows(InvalidBookingRequestException.class, () -> bookingService.bookMeeting(request));
         assertTrue(bookingRepository.findAllBySlugAndStatus(slug, BookingStatus.CONFIRMED).isEmpty());
+    }
+
+    // ADDED: the booking response carries the provider owner's phone number for the WhatsApp button.
+    @Test
+    void bookMeeting_returnsProviderPhoneNumberWhenOwnerExists() {
+        saveAvailableProvider();
+        User owner = new User();
+        owner.setId("provider-user-" + slug);
+        owner.setEmail("owner-" + slug + "@example.com");
+        owner.setPhoneNumber("+2348012345678");
+        userRepository.save(owner);
+
+        BookMeetingResponse response = bookingService.bookMeeting(bookRequest(slug, DaysOfTheWeek.MONDAY, 540, 570));
+
+        assertEquals("+2348012345678", response.getProviderPhoneNumber());
+    }
+
+    // ADDED: a missing provider owner must not break booking - phone number is simply null.
+    @Test
+    void bookMeeting_returnsNullProviderPhoneNumberWhenOwnerDoesNotExist() {
+        saveAvailableProvider();
+
+        BookMeetingResponse response = bookingService.bookMeeting(bookRequest(slug, DaysOfTheWeek.MONDAY, 540, 570));
+
+        assertNull(response.getProviderPhoneNumber());
+    }
+
+    // ADDED: dashboard bookings are returned Monday-first, then by start minute.
+    @Test
+    void getProviderBookings_returnsConfirmedBookingsSortedByDayThenStartMinute() {
+        saveAvailableProvider();
+        bookingService.bookMeeting(bookRequest(slug, DaysOfTheWeek.MONDAY, 570, 600));
+        bookingService.bookMeeting(bookRequest(slug, DaysOfTheWeek.MONDAY, 540, 570));
+
+        List<ProviderBookingResponse> bookings = bookingService.getProviderBookings("provider-user-" + slug);
+
+        assertEquals(2, bookings.size());
+        assertEquals(540, bookings.get(0).getStartMinute());
+        assertEquals(570, bookings.get(1).getStartMinute());
+        assertEquals(DaysOfTheWeek.MONDAY, bookings.get(0).getDay());
+        assertEquals("Jordan Lee", bookings.get(0).getCustomerName());
+        assertEquals("Initial consultation", bookings.get(0).getDescription());
+        assertEquals("Consultation", bookings.get(0).getServiceName());
     }
 
     private void saveAvailableProvider() {

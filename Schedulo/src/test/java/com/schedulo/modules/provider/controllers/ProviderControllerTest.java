@@ -14,6 +14,9 @@ import com.schedulo.modules.provider.dtos.responses.UpdateServiceNameResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateTimeChunkResponse;
 import com.schedulo.modules.provider.dtos.responses.UpdateWorkingTimeResponse;
 import com.schedulo.modules.provider.services.ProviderService;
+import com.schedulo.modules.provider.dtos.responses.ProviderDetailsResponse;
+// ADDED for the provider details endpoint test.
+import com.schedulo.common.exceptions.ProviderDoesNotExistException;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+// ADDED for the provider details endpoint test.
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
@@ -254,5 +259,41 @@ class ProviderControllerTest {
         assertEquals("user-123", requestCaptor.getValue().getUserId());
         assertEquals(600, requestCaptor.getValue().getRangeStartMinute());
         assertEquals(1080, requestCaptor.getValue().getRangeEndMinute());
+    }
+
+    // ADDED: GET /api/userId/provider/{userId} returns the provider's settings.
+    @Test
+    @SneakyThrows
+    void testThatProviderDetails_returnsOk() {
+        ProviderDetailsResponse response = new ProviderDetailsResponse();
+        response.setUserId("user-123");
+        response.setBusinessName("Lagos Wellness");
+        response.setSlug("lagos-wellness");
+        response.setServiceName("Consultation");
+        response.setChunkDuration(45);
+        response.setPricePerChunk(new BigDecimal("12500.00"));
+        when(providerService.getProviderDetails("user-123")).thenReturn(response);
+
+        mockMvc.perform(get("/api/userId/provider/user-123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(true))
+                .andExpect(jsonPath("$.data.userId").value("user-123"))
+                .andExpect(jsonPath("$.data.businessName").value("Lagos Wellness"))
+                .andExpect(jsonPath("$.data.slug").value("lagos-wellness"))
+                .andExpect(jsonPath("$.data.chunkDuration").value(45));
+
+        verify(providerService).getProviderDetails("user-123");
+    }
+
+    // ADDED: a missing provider profile returns 404 instead of 500.
+    @Test
+    @SneakyThrows
+    void testThatProviderDetailsWithoutProvider_returnsNotFound() {
+        when(providerService.getProviderDetails("user-123"))
+                .thenThrow(new ProviderDoesNotExistException("Provider with userId user-123 does not exist"));
+
+        mockMvc.perform(get("/api/userId/provider/user-123"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(false));
     }
 }

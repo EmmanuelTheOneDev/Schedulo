@@ -1,13 +1,17 @@
 package com.schedulo.modules.bookings.controllers;
 
 import com.schedulo.common.exceptions.BookingTimeSlotAlreadyTakenException;
+// ADDED for the provider bookings endpoint test.
+import com.schedulo.common.exceptions.InvalidBookingRequestException;
 import com.schedulo.common.exceptions.GlobalExceptionHandler;
+import com.schedulo.modules.bookings.data.enums.BookingStatus;
 import com.schedulo.modules.bookings.dtos.requests.BookMeetingRequest;
 import com.schedulo.modules.bookings.dtos.requests.CheckAvailabilityRequest;
 import com.schedulo.modules.bookings.dtos.response.AllocatedTimeResponse;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
 import com.schedulo.modules.bookings.dtos.response.CheckAvailabilityResponse;
+import com.schedulo.modules.bookings.dtos.response.ProviderBookingResponse;
 import com.schedulo.modules.bookings.services.BookingService;
 import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import lombok.SneakyThrows;
@@ -25,6 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+// ADDED for the provider bookings endpoint test.
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
@@ -186,5 +192,43 @@ class BookingControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(false))
                 .andExpect(jsonPath("$.data").value("Time slot is already taken"));
+    }
+
+    // ADDED: GET /api/booking/provider/{userId} returns the provider's confirmed bookings.
+    @Test
+    @SneakyThrows
+    void testThatProviderBookings_returnsOk() {
+        ProviderBookingResponse booking = new ProviderBookingResponse();
+        booking.setBookingId("lagos-wellness-booking-1");
+        booking.setDay(DaysOfTheWeek.MONDAY);
+        booking.setStartMinute(540);
+        booking.setEndMinute(570);
+        booking.setCustomerName("Jordan Lee");
+        booking.setDescription("Initial consultation");
+        booking.setServiceName("Massage");
+        booking.setStatus(BookingStatus.CONFIRMED);
+        when(bookingService.getProviderBookings("user-123")).thenReturn(List.of(booking));
+
+        mockMvc.perform(get("/api/booking/provider/user-123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(true))
+                .andExpect(jsonPath("$.data[0].bookingId").value("lagos-wellness-booking-1"))
+                .andExpect(jsonPath("$.data[0].day").value("MONDAY"))
+                .andExpect(jsonPath("$.data[0].startMinute").value(540))
+                .andExpect(jsonPath("$.data[0].customerName").value("Jordan Lee"));
+
+        verify(bookingService).getProviderBookings("user-123");
+    }
+
+    // ADDED: an invalid provider user id returns 400.
+    @Test
+    @SneakyThrows
+    void testThatProviderBookingsWithInvalidUserId_returnsBadRequest() {
+        when(bookingService.getProviderBookings("%20"))
+                .thenThrow(new InvalidBookingRequestException("Provider user id is required"));
+
+        mockMvc.perform(get("/api/booking/provider/%20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(false));
     }
 }

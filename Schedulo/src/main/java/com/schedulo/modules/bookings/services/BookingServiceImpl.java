@@ -3,7 +3,6 @@ package com.schedulo.modules.bookings.services;
 import com.schedulo.common.exceptions.BookingTimeSlotAlreadyTakenException;
 import com.schedulo.common.exceptions.InvalidBookingRequestException;
 import com.schedulo.common.exceptions.ProviderDoesNotExistException;
-// ADDED: used to resolve the provider owner's phone number for the booking response.
 import com.schedulo.modules.auth.data.models.User;
 import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.bookings.data.enums.BookingStatus;
@@ -14,7 +13,6 @@ import com.schedulo.modules.bookings.dtos.requests.CheckAvailabilityRequest;
 import com.schedulo.modules.bookings.dtos.response.AvailableTimeChunkResponse;
 import com.schedulo.modules.bookings.dtos.response.BookMeetingResponse;
 import com.schedulo.modules.bookings.dtos.response.CheckAvailabilityResponse;
-// ADDED for the provider dashboard.
 import com.schedulo.modules.bookings.dtos.response.ProviderBookingResponse;
 import com.schedulo.modules.provider.data.enums.DaysOfTheWeek;
 import com.schedulo.modules.provider.data.models.DayRule;
@@ -28,7 +26,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import static com.schedulo.common.utils.BookingMappers.*;
+import com.schedulo.common.utils.BookingMappers;
+import static com.schedulo.common.utils.BookingMappers.mapAvailabilityResponse;
+import static com.schedulo.common.utils.BookingMappers.mapAvailableTimeChunk;
+import static com.schedulo.common.utils.BookingMappers.mapBooking;
+import static com.schedulo.common.utils.BookingMappers.mapChunk;
+import static com.schedulo.common.utils.BookingMappers.mapProviderBooking;
+import static com.schedulo.common.utils.BookingMappers.mapResponse;
 
 @Service
 public class BookingServiceImpl implements BookingService {
@@ -55,7 +59,8 @@ public class BookingServiceImpl implements BookingService {
         List<Booking> confirmedBookings = bookingRepository.findAllBySlugAndStatus(
                 provider.getSlug(), BookingStatus.CONFIRMED);
         availableTimeChunks.removeIf(chunk -> isBooked(chunk, confirmedBookings));
-        return responseWith(availableTimeChunks);
+        // CHANGED: response mapping moved to BookingMappers.
+        return mapAvailabilityResponse(availableTimeChunks);
     }
 
     @Override
@@ -108,22 +113,9 @@ public class BookingServiceImpl implements BookingService {
                 .stream()
                 .sorted(Comparator.comparing(Booking::getDay)
                         .thenComparingInt(Booking::getStartMinute))
-                .map(this::mapProviderBooking)
+                // CHANGED: row mapping moved to BookingMappers.mapProviderBooking.
+                .map(BookingMappers::mapProviderBooking)
                 .toList();
-    }
-
-    // ADDED: maps a Booking document to the dashboard's compact response.
-    private ProviderBookingResponse mapProviderBooking(Booking booking) {
-        ProviderBookingResponse response = new ProviderBookingResponse();
-        response.setBookingId(booking.getBookingId());
-        response.setDay(booking.getDay());
-        response.setStartMinute(booking.getStartMinute());
-        response.setEndMinute(booking.getEndMinute());
-        response.setCustomerName(booking.getCustomerName());
-        response.setDescription(booking.getDescription());
-        response.setServiceName(booking.getServiceName());
-        response.setStatus(booking.getStatus());
-        return response;
     }
 
     private List<AvailableTimeChunkResponse> generateAvailableTimeChunks(Provider provider) {
@@ -147,11 +139,8 @@ public class BookingServiceImpl implements BookingService {
 
             for (int startMinute = rangeStartMinute; (long) startMinute + chunkDuration <= rangeEndMinute;
                  startMinute += chunkDuration) {
-                AvailableTimeChunkResponse availableTimeChunk = new AvailableTimeChunkResponse();
-                availableTimeChunk.setDay(dayRule.getDay());
-                availableTimeChunk.setStartMinute(startMinute);
-                availableTimeChunk.setEndMinute(startMinute + chunkDuration);
-                availableTimeChunks.add(availableTimeChunk);
+                // CHANGED: chunk construction moved to BookingMappers.mapAvailableTimeChunk.
+                availableTimeChunks.add(mapAvailableTimeChunk(dayRule.getDay(), startMinute, startMinute + chunkDuration));
             }
         }
 
@@ -173,12 +162,6 @@ public class BookingServiceImpl implements BookingService {
     private BookingTimeSlotAlreadyTakenException slotAlreadyTaken(String slug, DaysOfTheWeek day, int startMinute) {
         return new BookingTimeSlotAlreadyTakenException(
                 "The selected time slot for " + slug + " on " + day + " at minute " + startMinute + " is already taken");
-    }
-
-    private CheckAvailabilityResponse responseWith(List<AvailableTimeChunkResponse> availableTimeChunks) {
-        CheckAvailabilityResponse response = new CheckAvailabilityResponse();
-        response.setAvailableTimeChunks(availableTimeChunks);
-        return response;
     }
 
     private void validateBookingTime(Provider provider, AvailableTimeChunkResponse availableTimeChunk) {

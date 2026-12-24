@@ -3,16 +3,14 @@ package com.schedulo.modules.notification.services;
 import com.schedulo.common.exceptions.InvalidNotificationRequestException;
 import com.schedulo.common.exceptions.NotificationDeliveryException;
 import com.schedulo.common.exceptions.UserNotFoundException;
+import com.schedulo.common.utils.NotificationMappers;
 import com.schedulo.modules.auth.data.models.User;
 import com.schedulo.modules.auth.data.repositories.UserRepository;
 import com.schedulo.modules.bookings.events.BookingCreatedEvent;
 import com.schedulo.modules.notification.data.enums.NotificationChannel;
 import com.schedulo.modules.notification.data.enums.NotificationDeliveryStatus;
 import com.schedulo.modules.notification.data.enums.NotificationPriority;
-import com.schedulo.modules.notification.data.models.EmailParams;
 import com.schedulo.modules.notification.data.models.Notification;
-import com.schedulo.modules.notification.data.models.Params;
-import com.schedulo.modules.notification.data.models.WhatsappParams;
 import com.schedulo.modules.notification.data.repository.NotificationRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -45,7 +43,8 @@ public class NotificationServiceImpl implements NotificationService {
         User providerOwner = userRepository.findById(event.providerUserId())
                 .orElseThrow(() -> new UserNotFoundException(
                         "Provider owner " + event.providerUserId() + " does not exist"));
-        String message = appointmentMessage(event);
+        // CHANGED: message text is built by NotificationMappers.
+        String message = NotificationMappers.mapAppointmentMessage(event);
         List<RuntimeException> deliveryFailures = new ArrayList<>();
 
         for (NotificationSender sender : notificationSenders) {
@@ -63,7 +62,9 @@ public class NotificationServiceImpl implements NotificationService {
         NotificationChannel channel = sender.channel();
         String notificationId = event.bookingId() + "-" + channel.name();
         Notification notification = notificationRepository.findById(notificationId)
-                .orElseGet(() -> newNotification(notificationId, event, channel));
+                // CHANGED: notification entity construction moved to NotificationMappers.
+                .orElseGet(() -> NotificationMappers.mapNewNotification(notificationId, event.bookingId(),
+                        channel, new Date()));
 
         if (notification.isStatus() || notification.getDeliveryStatus() == NotificationDeliveryStatus.SENT) {
             return;
@@ -76,7 +77,8 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setChannel(channel);
         notification.setRecipient(recipient);
         notification.setMessage(message);
-        notification.setParams(paramsFor(channel, recipient, message));
+        // CHANGED: channel-specific params construction moved to NotificationMappers.
+        notification.setParams(NotificationMappers.mapParams(channel, recipient, message));
         notification.setPriority(NotificationPriority.HIGH);
         notification.setDeliveryStatus(NotificationDeliveryStatus.PENDING);
         notification.setUpdatedAt(now);
@@ -112,48 +114,10 @@ public class NotificationServiceImpl implements NotificationService {
         notificationRepository.save(notification);
     }
 
-    private Notification newNotification(String id, BookingCreatedEvent event, NotificationChannel channel) {
-        Notification notification = new Notification();
-        notification.setId(id);
-        notification.setBookingId(event.bookingId());
-        notification.setChannel(channel);
-        notification.setCreatedAt(new Date());
-        notification.setDeliveryStatus(NotificationDeliveryStatus.PENDING);
-        return notification;
-    }
-
     private String recipientFor(User providerOwner, NotificationChannel channel) {
         return switch (channel) {
             case EMAIL -> providerOwner.getEmail();
             case WHATSAPP -> providerOwner.getPhoneNumber();
         };
-    }
-
-    /** Stores the channel-specific request shape for inspection and later delivery audits. */
-    private Params paramsFor(NotificationChannel channel, String recipient, String message) {
-        if (channel == NotificationChannel.EMAIL) {
-            EmailParams params = new EmailParams();
-            params.setEmail(recipient);
-            params.setMessage(message);
-            return params;
-        }
-
-        WhatsappParams params = new WhatsappParams();
-        params.setPhoneNumber(recipient);
-        params.setMessage(message);
-        return params;
-    }
-
-    private String appointmentMessage(BookingCreatedEvent event) {
-        String service = event.serviceName() == null || event.serviceName().isBlank()
-                ? "an appointment" : "a " + event.serviceName() + " appointment";
-        String timeZone = event.timeZone() == null || event.timeZone().isBlank() ? "" : " " + event.timeZone();
-        return "You have " + service + " with " + event.customerName() + " on " + event.day()
-                + " from " + timeAt(event.startMinute()) + " to " + timeAt(event.endMinute()) + timeZone
-                + ". Details: " + event.description();
-    }
-
-    private String timeAt(int minuteOfDay) {
-        return "%02d:%02d".formatted(minuteOfDay / 60, minuteOfDay % 60);
     }
 }

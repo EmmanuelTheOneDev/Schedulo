@@ -50,7 +50,8 @@ public class AuthServiceImplTest {
     public void testThatWhenIRegisterUser_UserDetailsIsSaved(){
         RegisterUserResponse userResponse = authenticationService.register(userRequest);
         assertEquals(fullName, userResponse.getFullName());
-        assertEquals(phoneNumber, userRepository.findByEmail(email).orElseThrow().getPhoneNumber());
+        // ADDED: emails are normalized to lowercase on save, so look up the normalized value.
+        assertEquals(phoneNumber, userRepository.findByEmail(email.toLowerCase()).orElseThrow().getPhoneNumber());
     }
 
     @Test
@@ -89,5 +90,39 @@ public class AuthServiceImplTest {
     public void testThatWhenIRegisterWithExistingEmail_ErrorIsThrown(){
         authenticationService.register(userRequest);
         assertThrows(ExistingUserException.class, ()-> authenticationService.register(userRequest));
+    }
+
+    // ADDED: email is normalized (trimmed + lowercased) on registration.
+    @Test
+    public void testThatWhenIRegisterWithMixedCaseEmail_ItIsSavedNormalized(){
+        userRequest.setEmail("  Mixed@Example.COM ");
+        authenticationService.register(userRequest);
+
+        assertTrue(userRepository.findByEmail("mixed@example.com").isPresent());
+        assertTrue(userRepository.findByEmail("  Mixed@Example.COM ").isEmpty());
+    }
+
+    // ADDED: login returns the user id (used by the provider dashboard).
+    @Test
+    public void testThatWhenILogin_UserIdIsReturned(){
+        RegisterUserResponse registered = authenticationService.register(userRequest);
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setEmail(email);
+        loginRequest.setPassword(password);
+
+        LoginResponse loginResponse = authenticationService.login(loginRequest);
+
+        assertEquals(registered.getUserId(), loginResponse.getUserId());
+    }
+
+    // ADDED: login is case-insensitive and trims spaces around the email.
+    @Test
+    public void testThatWhenILoginWithDifferentEmailCaseOrSpaces_StatusIsTrue(){
+        authenticationService.register(userRequest);
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setEmail("  shege@GMAIL.com ");
+        loginRequest.setPassword(password);
+
+        assertTrue(authenticationService.login(loginRequest).isStatus());
     }
 }
