@@ -66,21 +66,10 @@ public class AiIntakeServiceImpl implements AiIntakeService {
         String systemPrompt = buildSystemPrompt(slug, availability);
         List<AiMessage> messages =
                 AiMappers.buildModelMessages(session, systemPrompt, request.getMessage().trim());
-        String content;
-        try {
-            content = aiChatClient.chat(session.getId(), messages);
-        } catch (AiServiceException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new AiServiceException("AI provider is unavailable", exception);
-        }
-
-        AiModelDecision decision;
-        try {
-            decision = AiMappers.parseModelDecision(content);
-        } catch (IllegalArgumentException exception) {
-            throw new AiServiceException("AI reply could not be understood", exception);
-        }
+        // ADDED for AI reliability: retries once with a strict JSON reminder before failing the turn.
+        ModelTurn turn = requestModelDecision(session.getId(), messages);
+        String content = turn.content();
+        AiModelDecision decision = turn.decision();
 
         AiBookingBrief brief = AiMappers.mergeBrief(session.briefOrCreate(), decision);
         session.setBrief(brief);
@@ -102,7 +91,9 @@ public class AiIntakeServiceImpl implements AiIntakeService {
 
         session.setTurnCount(session.getTurnCount() + 1);
         session.transcriptOrCreate().add(new AiMessage("user", request.getMessage().trim()));
-        session.transcriptOrCreate().add(new AiMessage("assistant", reply));
+        // ADDED for AI reliability: replay the model's own JSON answer instead of plain prose so
+        // later turns keep the required JSON response shape.
+        session.transcriptOrCreate().add(new AiMessage("assistant", content.trim()));
         session.setProposedSlot(proposed);
         session.setReadyToBook(proposed != null);
         session.setComplete(proposed != null || session.getTurnCount() >= maxQuestions);
@@ -110,6 +101,36 @@ public class AiIntakeServiceImpl implements AiIntakeService {
         sessionRepository.save(session);
 
         return AiMappers.mapResponse(session, reply, proposed, daySlots, maxQuestions);
+    }
+
+    // ADDED for AI reliability: up to two attempts; the second appends a JSON-only reminder.
+    private ModelTurn requestModelDecision(String sessionId, List<AiMessage> messages) {
+        IllegalArgumentException parseError = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            List<AiMessage> attemptMessages = attempt == 0 ? messages : AiMappers.appendJsonReminder(messages);
+            String content = callModel(sessionId, attemptMessages);
+            try {
+                return new ModelTurn(content, AiMappers.parseModelDecision(content));
+            } catch (IllegalArgumentException exception) {
+                parseError = exception;
+            }
+        }
+        throw new AiServiceException("AI reply could not be understood", parseError);
+    }
+
+    // ADDED: wraps transport and runtime failures as the AI service exception.
+    private String callModel(String sessionId, List<AiMessage> messages) {
+        try {
+            return aiChatClient.chat(sessionId, messages);
+        } catch (AiServiceException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new AiServiceException("AI provider is unavailable", exception);
+        }
+    }
+
+    // ADDED: carries both the raw model JSON (kept in the transcript) and the parsed decision.
+    private record ModelTurn(String content, AiModelDecision decision) {
     }
 
     private AiSession loadOrCreate(AiIntakeRequest request, String slug) {
@@ -139,7 +160,8 @@ public class AiIntakeServiceImpl implements AiIntakeService {
                 %s
 
                 Never invent a time or promise that a booking is confirmed.
-                Return ONLY a JSON object with exactly these keys:
+                Every reply, including follow-up questions, MUST be ONLY a single JSON object with
+                exactly these keys (no markdown fences and no prose outside the JSON):
                 {"reply":"string","customerName":"string or null","visitReason":"string or null",\
                 "preferredDay":"MONDAY or other day name or null",\
                 "preferredStartMinute":integer or null,"preferredEndMinute":integer or null,\

@@ -61,6 +61,41 @@ class OpenCodeAiChatClientTest {
     }
 
     @Test
+    void chat_requestsJsonObjectFormatWithDefaultTemperature() {
+        server.expect(requestTo("https://opencode.ai/inference/go/openai/v1/chat/completions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.temperature").value(0.3))
+                .andExpect(jsonPath("$.response_format.type").value("json_object"))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"{\\"reply\\":\\"Hello!\\"}"}}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        String content = client("test-key").chat("session-1", List.of(new AiMessage("user", "Hi")));
+
+        assertEquals("{\"reply\":\"Hello!\"}", content);
+        server.verify();
+    }
+
+    @Test
+    void chat_usesConfiguredTemperatureAndOmitsBlankResponseFormat() {
+        server.expect(requestTo("https://opencode.ai/inference/go/openai/v1/chat/completions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.temperature").value(0.4))
+                .andExpect(jsonPath("$.response_format").doesNotExist())
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"{\\"reply\\":\\"Hello!\\"}"}}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        OpenCodeAiChatClient configured = new OpenCodeAiChatClient(builder,
+                "https://opencode.ai/inference/go", "test-key", "deepseek-v4.1-flash",
+                "/openai/v1/chat/completions", 0, 0.4, "  ");
+        String content = configured.chat("session-1", List.of(new AiMessage("user", "Hi")));
+
+        assertEquals("{\"reply\":\"Hello!\"}", content);
+        server.verify();
+    }
+
+    @Test
     void chat_withoutApiKey_throwsAiServiceException() {
         assertThrows(AiServiceException.class,
                 () -> client("  ").chat("session-1", List.of(new AiMessage("user", "Hi"))));

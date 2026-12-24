@@ -73,6 +73,8 @@ AI_BASE_URL=https://opencode.ai/inference/go
 AI_API_KEY=<backend-only key>
 AI_MODEL=deepseek-v4.1-flash
 AI_MAX_QUESTIONS=10
+AI_TEMPERATURE=0.3
+AI_RESPONSE_FORMAT=json_object
 ```
 
 ### AI intake boundary

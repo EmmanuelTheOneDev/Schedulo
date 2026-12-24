@@ -3,6 +3,7 @@ package com.schedulo.modules.ai.services;
 import com.schedulo.common.exceptions.AiServiceException;
 import com.schedulo.common.exceptions.InvalidBookingRequestException;
 import com.schedulo.common.exceptions.ProviderDoesNotExistException;
+import com.schedulo.common.utils.AiMappers;
 import com.schedulo.common.utils.ProviderMappers;
 import com.schedulo.modules.ai.data.models.AiMessage;
 import com.schedulo.modules.ai.data.repositories.AiSessionRepository;
@@ -303,8 +304,38 @@ class AiIntakeServiceImplTest {
     @Test
     void intake_withUnparseableModelReply_throwsAiServiceException() {
         aiChatClient.enqueue("I am unable to output JSON");
+        aiChatClient.enqueue("Still unable to output JSON");
 
         assertThrows(AiServiceException.class, () -> aiIntakeService.intake(request("Hi")));
+        assertEquals(2, aiChatClient.callCount());
+    }
+
+    @Test
+    void intake_retriesOnceWhenModelReplyIsNotJson_andStoresJsonTranscript() {
+        aiChatClient.enqueue("Which day works for you?");
+        String validJson = """
+                {"reply":"Nice to meet you, Jordan. What day works?","customerName":"Jordan Lee"}
+                """;
+        aiChatClient.enqueue(validJson);
+
+        AiIntakeResponse first = aiIntakeService.intake(request("My name is Jordan"));
+
+        assertEquals("Jordan Lee", first.getBrief().getCustomerName());
+        assertEquals(1, first.getQuestionCount());
+        assertEquals(2, aiChatClient.callCount());
+        AiMessage reminder = aiChatClient.lastMessages().get(aiChatClient.lastMessages().size() - 1);
+        assertEquals("system", reminder.getRole());
+        assertEquals(AiMappers.JSON_REMINDER, reminder.getContent());
+
+        aiChatClient.enqueue("{\"reply\":\"Which day works for you?\"}");
+        AiIntakeRequest second = request("Monday please");
+        second.setSessionId(first.getSessionId());
+        AiIntakeResponse result = aiIntakeService.intake(second);
+
+        assertEquals(2, result.getQuestionCount());
+        assertEquals("assistant", aiChatClient.lastMessages().get(2).getRole());
+        assertEquals(validJson.trim(), aiChatClient.lastMessages().get(2).getContent());
+        assertEquals("Monday please", aiChatClient.lastMessages().get(3).getContent());
     }
 
     @Test

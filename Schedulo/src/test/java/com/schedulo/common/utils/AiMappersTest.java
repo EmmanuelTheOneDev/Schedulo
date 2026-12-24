@@ -67,6 +67,59 @@ class AiMappersTest {
     }
 
     @Test
+    void parseModelDecision_toleratesLenientJsonAndSnakeCaseAliases() {
+        AiModelDecision decision = AiMappers.parseModelDecision("""
+                {
+                  "reply": "Line one
+                Line two",
+                  "customer_name": "Jordan Lee",
+                  "visit_reason": "Lower back pain",
+                  "preferred_day": "tuesday",
+                  "preferred_start_minute": "570",
+                  "preferred_end_minute": 600,
+                  "ready_to_book": true,
+                }
+                """);
+
+        assertEquals("Line one\nLine two", decision.getReply());
+        assertEquals("Jordan Lee", decision.getCustomerName());
+        assertEquals("Lower back pain", decision.getVisitReason());
+        assertEquals("tuesday", decision.getPreferredDay());
+        assertEquals(570, decision.getPreferredStartMinute());
+        assertEquals(600, decision.getPreferredEndMinute());
+        assertTrue(decision.isReadyToBook());
+    }
+
+    @Test
+    void parseChatResponse_readsStringAndContentParts() {
+        assertEquals("{\"reply\":\"Hi\"}",
+                AiMappers.parseChatResponse("{\"choices\":[{\"message\":{\"content\":\"{\\\"reply\\\":\\\"Hi\\\"}\"}}]}"));
+
+        assertEquals("Hello world", AiMappers.parseChatResponse("""
+                {"choices":[{"message":{"content":[{"type":"text","text":"Hello "},{"type":"text","text":"world"}]}}]}
+                """));
+
+        assertThrows(IllegalArgumentException.class, () -> AiMappers.parseChatResponse(null));
+        assertThrows(IllegalArgumentException.class, () -> AiMappers.parseChatResponse("not json"));
+        assertThrows(IllegalArgumentException.class, () -> AiMappers.parseChatResponse("{\"choices\":[{\"message\":{\"content\":\"  \"}}]}"));
+    }
+
+    @Test
+    void appendJsonReminder_addsSystemReminderWithoutMutatingOriginal() {
+        List<AiMessage> original = List.of(
+                new AiMessage("system", "prompt"),
+                new AiMessage("user", "Hi"));
+
+        List<AiMessage> retry = AiMappers.appendJsonReminder(original);
+
+        assertEquals(2, original.size());
+        assertEquals(3, retry.size());
+        assertEquals("system", retry.get(2).getRole());
+        assertEquals(AiMappers.JSON_REMINDER, retry.get(2).getContent());
+        assertEquals("Hi", retry.get(1).getContent());
+    }
+
+    @Test
     void mergeBrief_keepsExistingValuesAndAddsNewOnes() {
         AiBookingBrief existing = new AiBookingBrief();
         existing.setCustomerName("Jordan Lee");

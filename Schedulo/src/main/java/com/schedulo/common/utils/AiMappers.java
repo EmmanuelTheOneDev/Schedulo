@@ -1,7 +1,9 @@
 package com.schedulo.common.utils;
 
+import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.schedulo.modules.ai.data.models.AiMessage;
 import com.schedulo.modules.ai.data.models.AiModelDecision;
 import com.schedulo.modules.ai.data.models.AiSession;
@@ -16,7 +18,18 @@ import java.util.List;
 
 /** Pure mapping helpers for the AI intake module (kept out of services per project convention). */
 public class AiMappers {
+    // ADDED for AI reliability: chat envelopes are strict JSON; model-generated JSON is parsed leniently
+    // because models occasionally emit unescaped newlines, trailing commas or single quotes.
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper LENIENT_MAPPER = JsonMapper.builder()
+            .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
+            .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+            .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
+            .build();
+    // ADDED for AI reliability: reminder appended on a single retry when the model skips the JSON contract.
+    public static final String JSON_REMINDER = "Your previous answer was not a valid JSON object. "
+            + "Reply again with ONLY the JSON object (no prose, no markdown) using the keys "
+            + "reply, customerName, visitReason, preferredDay, preferredStartMinute, preferredEndMinute, readyToBook.";
 
     private AiMappers() {
     }
@@ -28,7 +41,8 @@ public class AiMappers {
         }
         try {
             JsonNode node = OBJECT_MAPPER.readTree(rawBody);
-            String content = node.path("choices").path(0).path("message").path("content").asText(null);
+            // ADDED: content may be a string or a list of content parts (OpenAI-compatible variants).
+            String content = extractMessageContent(node.path("choices").path(0).path("message").path("content"));
             if (content == null || content.isBlank()) {
                 throw new IllegalArgumentException("AI provider returned an empty reply");
             }
@@ -38,6 +52,26 @@ public class AiMappers {
         } catch (Exception exception) {
             throw new IllegalArgumentException("AI provider response could not be parsed", exception);
         }
+    }
+
+    // ADDED: joins text content parts and tolerates object parts such as {"type":"text","text":"..."}.
+    private static String extractMessageContent(JsonNode contentNode) {
+        if (contentNode == null || contentNode.isMissingNode() || contentNode.isNull()) {
+            return null;
+        }
+        if (!contentNode.isArray()) {
+            return contentNode.asText(null);
+        }
+        StringBuilder content = new StringBuilder();
+        for (JsonNode part : contentNode) {
+            if (part == null || part.isNull()) continue;
+            if (part.isTextual()) {
+                content.append(part.asText());
+            } else {
+                content.append(part.path("text").asText(""));
+            }
+        }
+        return content.toString();
     }
 
     /** Parses the model's JSON object, tolerating markdown code fences and surrounding prose. */
@@ -58,19 +92,27 @@ public class AiMappers {
             throw new IllegalArgumentException("AI reply did not contain a JSON object");
         }
         try {
-            JsonNode node = OBJECT_MAPPER.readTree(json.substring(start, end + 1));
+            JsonNode node = LENIENT_MAPPER.readTree(json.substring(start, end + 1));
             AiModelDecision decision = new AiModelDecision();
+            // ADDED: accept camelCase (schema) and snake_case aliases emitted by some models.
             decision.setReply(text(node, "reply"));
-            decision.setCustomerName(text(node, "customerName"));
-            decision.setVisitReason(text(node, "visitReason"));
-            decision.setPreferredDay(text(node, "preferredDay"));
-            decision.setPreferredStartMinute(integer(node, "preferredStartMinute"));
-            decision.setPreferredEndMinute(integer(node, "preferredEndMinute"));
-            decision.setReadyToBook(node.path("readyToBook").asBoolean(false));
+            decision.setCustomerName(text(node, "customerName", "customer_name"));
+            decision.setVisitReason(text(node, "visitReason", "visit_reason"));
+            decision.setPreferredDay(text(node, "preferredDay", "preferred_day"));
+            decision.setPreferredStartMinute(integer(node, "preferredStartMinute", "preferred_start_minute"));
+            decision.setPreferredEndMinute(integer(node, "preferredEndMinute", "preferred_end_minute"));
+            decision.setReadyToBook(node.path("readyToBook").asBoolean(node.path("ready_to_book").asBoolean(false)));
             return decision;
         } catch (Exception exception) {
             throw new IllegalArgumentException("AI reply could not be parsed", exception);
         }
+    }
+
+    // ADDED: returns a copy of the conversation with a strict JSON reminder appended for one retry.
+    public static List<AiMessage> appendJsonReminder(List<AiMessage> messages) {
+        List<AiMessage> retryMessages = new ArrayList<>(messages);
+        retryMessages.add(new AiMessage("system", JSON_REMINDER));
+        return retryMessages;
     }
 
     /** Merges newly collected fields into the existing brief so answers accumulate across turns. */
@@ -164,15 +206,32 @@ public class AiMappers {
         return value != null && !value.isBlank();
     }
 
-    private static String text(JsonNode node, String field) {
-        JsonNode value = node.path(field);
-        return value.isNull() || value.isMissingNode() ? null : value.asText();
+    // ADDED: reads the first present alias so schema keys and snake_case variants both map.
+    private static String text(JsonNode node, String... fields) {
+        for (String field : fields) {
+            JsonNode value = node.path(field);
+            if (!value.isNull() && !value.isMissingNode()) {
+                return value.asText();
+            }
+        }
+        return null;
     }
 
-    private static Integer integer(JsonNode node, String field) {
-        JsonNode value = node.path(field);
-        if (value.isNull() || value.isMissingNode() || !value.isNumber()) return null;
-        return value.intValue();
+    // ADDED: reads numbers and numeric strings ("540") for minute fields.
+    private static Integer integer(JsonNode node, String... fields) {
+        for (String field : fields) {
+            JsonNode value = node.path(field);
+            if (value.isNull() || value.isMissingNode()) continue;
+            if (value.isNumber()) return value.intValue();
+            if (value.isTextual()) {
+                try {
+                    return Integer.parseInt(value.asText().trim());
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 
     private static String clock(int minutes) {
