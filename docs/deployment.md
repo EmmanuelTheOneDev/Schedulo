@@ -137,12 +137,21 @@ Render Free blocks outbound SMTP on ports `25`, `465` and `587`; use a provider 
 | Provider | Free limit | Host / port | Username | Password |
 | --- | --- | --- | --- | --- |
 | Mailtrap Live Sending | 150/day, 4,000/month, 1 domain | `live.smtp.mailtrap.io` / `2525` | `api` (or the value shown in Sending Setup -> SMTP) | API token |
-| Brevo | 300/day | `smtp-relay.brevo.com` / `2525` | Brevo login email | SMTP key |
+| Brevo | 300/day | `smtp-relay.brevo.com` / `2525` | SMTP login shown in Brevo (e.g. `caaa97001@smtp-brevo.com`) | SMTP key |
 | Resend | 3,000/month (100/day) | `smtp.resend.com` / `2587` | `resend` | API key |
 
 Mailtrap's Free plan already includes live sending; the upgrade prompt appears when adding more than
 one sending domain. Add the DNS records for the existing domain, verify it, and set the Render variables
 above with `SMTP_PORT=2525`.
+
+Brevo notes for Render Free:
+- Brevo's **Security -> Authorized IPs** blocks SMTP keys from unknown IPs by default. Render Free has
+  dynamic egress IPs, so turn off **Blocking unauthorized IP addresses** for SMTP keys there (or
+  authorize the caller's IPs).
+- A verified freemail sender (e.g. a Gmail address) works for testing, but Brevo rewrites the visible
+  `From` to a `@<id>.brevosend.com` address. Authenticate a custom domain for branded `From` addresses.
+- The Brevo SMTP username is the login shown under **SMTP & API -> SMTP Settings**, not the account
+  email.
 
 ## 5. Local check
 
