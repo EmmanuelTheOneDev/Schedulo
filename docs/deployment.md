@@ -129,6 +129,21 @@ To turn email off completely while keeping bookings working, set `SCHEDULO_KAFKA
 and redeploy; the booking event publisher and notification listener are disabled.
 `notification.delivery.external-enabled=false` additionally removes the `EmailSender` bean.
 
+### Free SMTP alternatives that work on Render Free
+
+Render Free blocks outbound SMTP on ports `25`, `465` and `587`; use a provider port that is allowed
+(such as `2525` or `2587`) with STARTTLS.
+
+| Provider | Free limit | Host / port | Username | Password |
+| --- | --- | --- | --- | --- |
+| Mailtrap Live Sending | 150/day, 4,000/month, 1 domain | `live.smtp.mailtrap.io` / `2525` | `api` (or the value shown in Sending Setup -> SMTP) | API token |
+| Brevo | 300/day | `smtp-relay.brevo.com` / `2525` | Brevo login email | SMTP key |
+| Resend | 3,000/month (100/day) | `smtp.resend.com` / `2587` | `resend` | API key |
+
+Mailtrap's Free plan already includes live sending; the upgrade prompt appears when adding more than
+one sending domain. Add the DNS records for the existing domain, verify it, and set the Render variables
+above with `SMTP_PORT=2525`.
+
 ## 5. Local check
 
 ```
