@@ -92,6 +92,41 @@ The app listens on the host's `PORT` (see `server.port` in `application.properti
 2. Environment variable: `VITE_API_BASE_URL=https://your-backend.onrender.com`
 3. `vercel.json` rewrites every path to `index.html` so React Router deep links work.
 
+## 4b. Leaving the Mailtrap sandbox (real inbox delivery)
+
+The sandbox host `sandbox.smtp.mailtrap.io` only captures messages inside Mailtrap and never delivers them.
+To send real email to providers' inboxes:
+
+1. In Mailtrap, open **Domains** (Sending Domains) -> add your domain -> add the DNS records it shows
+   (4 CNAME records: domain verification, 2x DKIM, tracking, plus the DMARC TXT record) -> click **Verify DNS records**.
+   DNS propagation can take 15 minutes to 24 hours.
+2. Open **Live Sending -> Sending Setup** -> choose the verified domain -> **Transactional** stream ->
+   toggle **SMTP** -> copy the credentials.
+   - Host: `live.smtp.mailtrap.io` (EU accounts: `live.smtp.eu.mailtrap.io`)
+   - Username: `api`
+   - Password: the API token shown on that page
+   - Ports: `587` (Mailtrap's recommendation), `2525`, `25`, `465`.
+     Render Free web services block outbound SMTP on ports `25`, `465` and `587`, so use `2525`
+     with STARTTLS.
+3. In Render -> `schedulo-api` -> **Environment**, update:
+
+```
+SMTP_HOST=live.smtp.mailtrap.io
+SMTP_PORT=2525
+SMTP_USERNAME=api
+SMTP_PASSWORD=<live API token from Mailtrap>
+NOTIFICATION_EMAIL_FROM=no-reply@yourdomain.com
+SMTP_AUTH=true
+SMTP_STARTTLS_ENABLE=true
+```
+
+`NOTIFICATION_EMAIL_FROM` must be an address on the verified domain. Save the variables, let Render
+rebuild and deploy, book a test appointment, and check the provider inbox (plus Mailtrap -> Email Logs).
+
+To turn email off completely while keeping bookings working, set `SCHEDULO_KAFKA_ENABLED=false` in Render
+and redeploy; the booking event publisher and notification listener are disabled.
+`notification.delivery.external-enabled=false` additionally removes the `EmailSender` bean.
+
 ## 5. Local check
 
 ```
